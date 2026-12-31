@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="See how a pull request's change spreads through the code.">
+<title>ChangeRipple impact map</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-changed" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L16 4.600a1.6 1.6 0 0 1 2.3 0l1.1 1.100a1.6 1.6 0 0 1 0 2.300L8.6 18.800z"/></symbol>
+  <symbol id="i-affected" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2" class="solid"/><circle cx="12" cy="12" r="5.8"/><circle cx="12" cy="12" r="9.6"/></symbol>
+  <symbol id="i-untested" viewBox="0 0 24 24"><path d="M8.5 9a3.6 3.6 0 1 1 5.3 3.200c-1.2.7-1.8 1.3-1.8 2.6"/><circle cx="12" cy="18.6" r="1.2" class="solid"/></symbol>
+  <symbol id="i-test" viewBox="0 0 24 24"><path d="M9.5 3.500v6L4.6 18a1.7 1.7 0 0 0 1.5 2.500h11.800a1.7 1.7 0 0 0 1.5-2.500l-4.9-8.500v-6M8 3.500h8M7.5 14.500h9"/></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path class="solid" d="M12 3.500a8.5 8.5 0 0 1 0 17z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.500L21 21"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+</svg>
+
+<header>
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="26" height="26">ChangeRipple</a>
+  <div class="about" hidden>
+    <a id="pull" rel="noopener noreferrer"></a>
+    <span id="risk"></span>
+  </div>
+  <div class="tools">
+    <div class="switch" role="group" aria-label="View" hidden>
+      <button type="button" id="as-map" aria-pressed="true">Map</button>
+      <button type="button" id="as-list" aria-pressed="false">Files</button>
+    </div>
+    <button type="button" class="round" id="theme" aria-label="Switch between light and dark"><svg><use href="#i-theme"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <section id="view" hidden>
+    <div class="bar">
+      <div class="search">
+        <svg><use href="#i-search"/></svg>
+        <input id="search" type="search" placeholder="Find code, a file or a test" aria-label="Find code, a file or a test" autocomplete="off" spellcheck="false">
+        <ul id="found" hidden></ul>
+      </div>
+      <div class="roles" role="group" aria-label="Show or hide"></div>
+    </div>
+
+    <div id="map" aria-label="Impact map">
+      <svg id="lines" aria-hidden="true"><g id="rings"></g><g id="links"></g><g id="flow"></g></svg>
+      <div id="cards"></div>
+    </div>
+
+    <div id="list" hidden></div>
+
+    <aside id="details" aria-live="polite" hidden></aside>
+
+    <div class="foot">
+      <p id="status"></p>
+      <div class="steps">
+        <button type="button" id="next">Open next level</button>
+        <button type="button" id="collapse">Collapse all</button>
+      </div>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button type="button" id="out" aria-label="Zoom out">−</button>
+        <button type="button" id="fit" aria-label="Fit the map to the window"><svg><use href="#i-fit"/></svg></button>
+        <button type="button" id="in" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="welcome" hidden>
+    <div class="pond" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <h1 id="title">See how far a change spreads</h1>
+    <p id="message">Open this page from the “Open the interactive map” link in a ChangeRipple comment on a pull request. The link holds the map, and this page draws it in your browser.</p>
+    <a class="main" id="example" href="#eNqtW1lv4zgS_iuCn5W27qMfFpvp6dkJMHcS7MNgYMgSHWtblryinEzQmP--VUVdlChZ8uxDNxyZ38diXSwW5a-b181HU9-U7FxsPm6S1yj_T1RG2_gY5S-sTM_njN1VjFcbfXMuNx8tfXNkUQJD7cRwjf1-H1lsb7qH2HINO3SS4GDFziEKDkkSRLaRJADcR5wBInBC23MDdogjj_kx8zwzPNiOdfBsw3KCIPQs2zKdGBA8LkqAuB6Cc5zuxJL0csKvLvhN93dVVFEGghmOvjmkGeObj7__Dqj4C8uTbXQ-w790m7Az_3B-J2Hom80f-nhUWVxgrdu0Yqd6NH2cG5sVL2kuxtLHubEXzsqalz5KY1HJvD8aH-x6ovQFP5RFXiGKl_E2zlKWV1uefPnwwvIPFYfBzYBZcao0a8TBj2PmeuAui97hU62Xiv-pVIx6AT39qDSvBvUUNb3q4nQuclg4394npzSH_5NnwNXySQqYB37LMlax27Cfk7Rai3xA1aG4-GE9UIh7GxbFXYvE5T2yqkrzF779RHnhl4jzt6JMbqYRa_hU5Ie0PEVVWuQ3U-EfD_mhWMpzLIovFIr3l-qoCJa5AIjQ5vUM9HmBh6B89zGKxn9k-WW9zfD_Gwke04Tto3J7fz7XH29Br_VvhaXv47i45NVVlmHCyRP2Zw06Fid2FcDraWtM8-ckTmQnMbhL36qRPH3JL-eGl_5YYPy4yC6nnK83-lKgvP5lw59KxiZ2inZwnZfJ3_mZxQvGYjiBwklJV8aKjWQZrzDRsrFolzsQYNlo3GXuWo9ZiMGNkpDXx5YMyO_OTa5UTfCHvsmLpK5ZXli1iy9lCW5AOyCOvOQU-Rvd0G1DNw1Dv4NqbV8k75oo0aC-wqcGzl9CZSYqBglq6qZ9DfpJzPsspn2NyjTaZwyndUI9gEH6Jo4yqBE6yL8-P2m0c7-awqBbQJKD1VMCDCaEqRKsyjpgf50RyPjKdvxyZqViza6le45ujSePYa0Vo8UO1upNQRLKRCoIDlFjWo0OEKAUNeByTibk8r0JCFU8VQFVjoSwdMedX8lIX7YO5fN1zA4SqQwzbWtOAQTav-_SZIjzruPGk1nOvPKaiFFADXseqp4xMOdUL0WNOOqAgIHumgDdHKvqvKtxQQ2jFP3Iytc0Zh8Q_lCjT6w6FqAkV7dCe4bg288_fH76PIier2nylxRBICVQeKoQGsfeEA0eCmBfBf7l58e5yAWbAtJVIp-vTQteDuDg6rSU1SlP3jWuX3OQ3wNHeJWj8ZO7ksXFKyvf747VKbuLKblW26_sFKXZX33mWqWO5AmmwiJ0ANmSI9VgESQANpU5TYn_Su4oaUiE6EiGkVEFQR8nZl8EG8ht0YSmfc2RZoQ2hVOYltIo90-fvh-J0JpH4jEoLEAFi3n6cAhkRLtL0eq1BFOalLxrbAHXWYSjCoE8mxywR-Gh86j9D_ZESiK_XsCPfz5TtS9lMR-V78Di_Yk0Ju-ITR4zoW4AnzPUeYiA8r7YAq0QkWawDLnLi2rH8uLyctzBVn5KOa-X0BKC-tYSHuDQkPQ5HOsqR3_LbnCWT7BwCez6Slx3JdtwGY59lUCuIxpgQMu3zGXABTYxndWEI5sYxnUOzqDSixnnbaEj4IFuk2ksawZde3ZTheR41M-a6kfwhJChyCr2UiL2Z8qx8Ke_8ojyTMvleKu4cva2o1jvcYh1zVL0S7KmHqZCuJawLIv-CqF7SqpyF1JKS3IsYSVnMXgXcaksb5mwrFnBNPYZ4KgdeelSOq30Sbx1-nhLoTi7VLtzmb5Cn_iF8R6ZawRXyfDcIrnNlIo8oetgFdfg5Ndwhbdw9aJ95Eam6S9izIt82Wr98Ea-WSltaxEr7dL9lCC7vUWBbPmLWNrFyRyme5WjZFWZslfhaH23MmvleNcTrHzqaRdgiQwdriLYpTlcoEBZXO16VVinFP8WTg5JsnswNJhdbwMLSAf-Y7sUera5DCkyrXClvqrt0F9FI6vZoKRmG4vBU2JYIrUtZqI9erSWwJlbi3T-FBvRgygUugOobfhzlZ9EkbQ3CjKF5c5VW8pTsExghxOFjjkiEDoZU7j2XHXxAx4jOxnoGNhcTnwPh8FP4iwoUQYiJG21UBIj2uOpLlg6AsedKFmIAFtoA-PUXbWOwTTDuepAokja2ym5wWDOblgTFD8yWY66-nIWkKCF8cE37w-JLMlkqjYnSYZy1DWFv0IOud9iGu5copUYhKs1bjIUJbDn8piCaGyaunw0V1EM5ajr2Yn4fcZTZt9NP9f1Z08MT4hhz0TfE3Z5uyDpHzdtkREVx936olXubxp4LAL1-4rz6bd9F-5hTLQ4YoIxprlYlRFwcqdNPVCL9TBqu9q6Y9AU5pRYY4zTiGWpxRojKCcgQiGWfGMq4zw80eNy7Cnp-lekMtbHpIhzhmPs4E5UBgZoWpzUVbRRxbWoDAgRgwCFDn8TnY3ejQHsOJYxNRyKLXL_yTYHQMHIiFYov3PZga86wil8tSZ6l6fyXCauDf4PQvVck0CLNAI9SoWQ3V2rjKG9GDETUsqjqUkwMVq6UpVhri5Qrio88L56oGtXrD9QizSdHvA0GU7KF_HjvogGzg4GAn8fQ7pkNDCqSx4emmrZmgtmeQ6K2wmxaGeXh0OTf1LLj3CX-HyWx9PRbmJ8fWMrxQJe2dkYqqZhLkRA1nUFQuFbP9Atr3y7YaFrEUCRRMQNLr67Fb20sUmDPXznC67XS7XRR45iCphi4duO3tNr2YMBOxl521yyiNF-K0uokqW9y-_ofcy0iIDdRoXIagvXw4NGlaapnkDc4rfjsUsixluq8f-sopxX8DoSXOzCteUdNXXLD99BL4GyIP_m_ZeIcmecQbbfUOmLjK4ekj4ODEhjbDv4TbFJ9qTIHCdS266b3Qq0OEtEe077w4ucgH1xaA0dNUyRssluVmO3JRC_ztS18RbNIsxnNeZbhBE2tBobLsIIO1qNHccYqBQ0dHVtf6mqItdSrr2mPBVuL85gtkPC4nUPRAp-W_WqL7KYhm6jibamhpdOZZFp_9B-KvK7tpOgxVEOJ7xmVNTipImC22Z67M9yZQrwoQVTgCIEDepCgysWjR-LN5yTmglalVayjvwrrCTdKcqB_AR7CAj9KQJbZOILOh2J-qST1DbXc9IpS4s0aMSKr_mFlnG4ZNl7n936G-Tj3hcQOu5qQrF9A-GspGG4mhhr02u03g20eLJA1yjZfy9pyRJyjNOFV9qeaa9RliaSATH4Vk7RVMcta1RpGYvgc4DvqpSQbvt9NQpO--ZZuJgGauP4KHF600GCbzcBSxpHVS8AXHGlZ2J7YixFomFZM5dkPLHdUD9gREA1kcZO5-pdg30HXAZCnsKx_-wEVsbQfQPxtLzQUoHCjpI0T-P5kxOpohTJFFEKb7KsY-vHJ3Gq3dPDW5P1vMSI3X2tyLP3zk0PKcsS3qd3jTX0Ip7A1-uI7UI3n18FlmJ_a576yfws4arFPGHq7kexZM7wCtUtu4MIjQna74ryBfbFNvCzNP-iDBEfK9ypGHvIz5cKpCpZA9Tr4EDp4BcCVTQgM8NJMjgfaA_5XLjS6WIODmmH_DDNKS1q8qUg4OustRQ_at4DhWctougJQMpQUTnGHBW8IHgHxZWmqGPOZVGBxSHGxPunfdKg1rAxJv0NLIKewrWq0ES1LvIWXQqjyt_gzcgXyV7GNN1jGxgacGniZNQi_f-f2wRUuyKZNek2kw4c6PWGqALjIVN7Ps85XdBE0iT-chYmb27Xhm4X6L69jGHCb-GYHCwjgPs82lZZ53C8z9OacwERVy7FXKqNhgHzpiZd8COLZa9jGYcPkDgLFyOUijLoYkH6REiCryxU9BuLvigJQmeS4B4UgWfGvuN30LCpRVShBk0tBmUYFAVjV8WUw9uOV8tmGe4kXV1eMNrmRJOtKzp6T2Gz4hX8EoxrRZlCtoiyoUOEsxnib8wje0yIrb7JWajD21oDZnimrn73RL2F4y23sZiVnIgKMVyCeFmg-xb9Caur7gHYGEpWjQ_WYYb2bVP-JLHDdHGvNd19kxQabhSD4jqkt-5umneoy7H7c2keb9odqKyi7Uzsi3Wh1XtC5JGmzIKhXp8P5qlhb8SfIU6S53KWrWso-Tod5nKdG-dCx5XXMXRlx5yk_vG95YRMISo-fEFf279rCTtEl6ySgmJ6b4ZSlgqEE_y8AXnO-GuI8hVPj3FZQA3B2eB1NFu87TDF-Nw0OjgsLj7CKbF6Y1g7HKHEpWlkKnM6tKBaeMhHPXeshqarQ8D8fKlUoLphoQJx6iFD5ChxkzBFL5AaWiidq25ptdqhH52oMw_4B25lmBWwWune4TORH0NU0d39N0aalFm66OwzwBUWMihuUvoN0u9AjlGTFF5HCegtZWWPtA-nm-cOGCwGPhUS0J8Fiq4sQT8d0ywp6f6_Q1uw46yGS31dC1oMaoZem_8Bf_ymbAvD_TK-DuzNovHcpm4qC7Q_h25uV5QEnkkEE71iumZR4iwx8UTD-JG68er10oS2MSexekYLG9uhCvjHX_8D_2Lszw">See an example</a>
+  </section>
+  <noscript><p class="plain">This page needs JavaScript to draw the map. The pull request's comment and check list the same facts.</p></noscript>
+</main>
+</body>
+</html>

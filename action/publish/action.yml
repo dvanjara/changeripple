@@ -8,6 +8,11 @@ inputs:
   explained:
     description: "true if the AI job was meant to run, so that a missing answer is mentioned"
     default: "false"
+  map-page:
+    description: >-
+      Address of the interactive map. The comment links to it, and the link itself holds the names
+      and places of the affected code. Leave it empty for no link.
+    default: https://dvanjara.github.io/changeripple/
 
 runs:
   using: composite
@@ -43,6 +48,7 @@ runs:
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
         EXPLAINED: ${{ inputs.explained }}
+        MAP_PAGE: ${{ inputs.map-page }}
       run: |
         options=()
         if [ "$EXPLAINED" = true ]; then

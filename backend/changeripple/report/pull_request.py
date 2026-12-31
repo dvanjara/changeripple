@@ -17,6 +17,7 @@ from changeripple.core.model import (
 )
 from changeripple.llm.schema import Facts, Outcome, Problem
 from changeripple.report.diagram import feature_overview, impact_map, short_name
+from changeripple.report.map_link import map_link
 from changeripple.report.markdown import code, evidence, prose, table
 from changeripple.vcs.provider import MARKER, Check
 
@@ -31,6 +32,8 @@ _MAX_EVIDENCE = 3
 _MAX_ABOUT = 3
 _MAX_LINK = 500
 _MAX_COMMAND_FILES = 15
+_MAP = "Impact map"
+_LINK_TEXT = 100  # more than the words and marks around the link to the map
 
 _ICONS = {Level.LOW: "🟢", Level.MEDIUM: "🟡", Level.HIGH: "🔴"}
 _COMMANDS = {
@@ -76,9 +79,12 @@ def comment(
     outcome: Outcome | None = None,
     facts: Facts | None = None,
     source: str = "",
+    map_page: str = "",
+    number: int = 0,
 ) -> str:
     """`in_text` holds hidden characters from the pull request's own title and description.
-    `source` is the repository's web address, for links to the code."""
+    `source` is the repository's web address, for links to the code. `map_page` is the address
+    of the interactive map, and `number` the pull request it names."""
     rest = "the ChangeRipple check lists them"
 
     def rows(section: _Section, is_open: bool = False) -> _Block | None:
@@ -104,7 +110,16 @@ def comment(
         rows(_unresolved(result, link)),
         _Block("", [_footer(result), "<sub>Was this report useful? React with 👍 or 👎.</sub>"]),
     ]
-    return _assemble([b for b in blocks if b and b.lines], MAX_COMMENT)
+    kept = [b for b in blocks if b and b.lines]
+    text = _assemble(kept, MAX_COMMENT)
+    # The map only gets the space that the report leaves.
+    room = MAX_COMMENT - len(text) - _LINK_TEXT
+    after = next((n for n, b in enumerate(kept, 1) if b.title == _MAP), 0)
+    url = _drawn_link(result, map_page, source, number, room) if after else None
+    if url is None:
+        return text
+    kept.insert(after, _Block("", [f"**[🌊 Open the interactive map]({url})**"]))
+    return _assemble(kept, MAX_COMMENT)
 
 
 def _assemble(blocks: list[_Block], limit: int) -> str:
@@ -255,6 +270,14 @@ def _drawn(draw: Callable[[], list[str] | None]) -> list[str]:
         return ["*The diagram couldn't be drawn. The tables have the same facts.*"]
 
 
+def _drawn_link(result: Analysis, page: str, source: str, number: int, room: int) -> str | None:
+    """An extra like the diagrams, so a problem with it must never cost the report either."""
+    try:
+        return map_link(result, page, source, number, room)
+    except Exception:
+        return None
+
+
 def _mermaid(lines: Iterable[str]) -> list[str]:
     return ["```mermaid", *lines, "```"]
 
@@ -273,7 +296,7 @@ def _map(result: Analysis) -> _Block | None:
 
     if result.status is not AnalysisStatus.ASSESSED:
         return None
-    return _Block("Impact map", _drawn(draw))
+    return _Block(_MAP, _drawn(draw))
 
 
 def _overview(result: Analysis) -> _Block | None:

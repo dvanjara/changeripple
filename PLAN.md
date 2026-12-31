@@ -13,6 +13,7 @@ Details for each phase are in `docs/phases/`.
 - Phase 4, results on the pull request: **Done** on 31 Dec 2026, proven on the same three pull requests.
 - Phase 5, AI explanation: **Done** on 31 Dec 2026, with `openai/gpt-6.1-terra` as the default model, proven on the same three pull requests.
 - Phase 6, rich PR report: **Open**. Built and tested; still missing is the user's check of the comment in light and dark themes.
+- Phase 6A, interactive impact map: in progress.
 - Phase 7: not started. Phases 3 and 4 were redesigned on 31 Dec 2026 to run on GitHub Actions instead of a Docker service.
 
 ## 1. Goal and scope
@@ -26,13 +27,13 @@ Details for each phase are in `docs/phases/`.
 - a plain-language AI explanation
 - diagrams that show how the change spreads
 
-The pull request is the whole user interface. There is no dashboard or web page.
+The pull request holds the whole result. An optional web page (Phase 6A) shows the same impact map interactively. There is no dashboard.
 
 **In scope:** Python and JavaScript/TypeScript, one repository at a time, GitHub.com, advisory results.
 
-**Out of scope for the POC:** a dashboard or any other web UI, other languages, cross-repository graphs, GitLab/Bitbucket, blocking merges, running the target repo's tests, training an ML model. Keep the interfaces open for these, but don't build them.
+**Out of scope for the POC:** a dashboard or any web UI besides the Phase 6A page, other languages, cross-repository graphs, GitLab/Bitbucket, blocking merges, running the target repo's tests, training an ML model. Keep the interfaces open for these, but don't build them.
 
-**Minimum first release:** Phases 0 to 6, plus the README and demo from Phase 7. The AI explanation must be visible in the demo.
+**Minimum first release:** Phases 0 to 6A, plus the README and demo from Phase 7. The AI explanation must be visible in the demo.
 
 ## 2. Rules for the coding agent
 
@@ -70,6 +71,7 @@ ChangeRipple AI runs as GitHub Actions workflows in the repository it analyses. 
 - JS/TS indexer: Node.js helper using the TypeScript compiler API. Pin TypeScript 6.0.x. Do not use 7.x: its main package entry no longer exposes this API (checked 28 Dec 2026)
 - Storage: the GitHub Actions cache for graphs, and short-lived workflow artifacts to pass results between jobs. No database
 - Diagrams: Mermaid, drawn by GitHub inside the comment
+- Interactive map: one static page on GitHub Pages, in plain HTML, CSS and JavaScript with no build step or outside requests
 - Tests: pytest, and Vitest for the JS/TS indexer
 - Tooling: Ruff, mypy, ESLint. Docker is used only for our own evaluation, never by the product
 
@@ -98,7 +100,8 @@ D:\regression\
       store/        graph files for the cache
       vcs/          VCS interface, GitHub adapter
     tests/
-  indexer-ts/       Node helper: src/, tests/
+  indexer-ts/       Node helper: src/, tests/ (also the tests of web/)
+  web/              the interactive map, hosted on GitHub Pages
   fixtures/         small sample repos with known expected graphs
   evaluation/       replay and fault-injection scripts, results
 ```
@@ -398,6 +401,38 @@ Without a config, infer features from routes and top-level folders. For a PR, re
 - a very large change stays under the size limit and states what was cut
 - the user has checked the comment on a real PR in light and dark themes
 
+## 13A. Phase 6A: interactive impact map
+
+A link under the comment's impact map opens a web page that shows every affected item and opens level by level. The comment stays complete without it.
+
+**How the data gets there**
+- One static page in `web/`, hosted once on this project's GitHub Pages. Every repository that uses the action links to it.
+- The link carries the map after the `#`: JSON, compressed with zlib, as URL-safe Base64. A browser never sends that part to the server, and nothing is stored.
+- It holds only what the comment and check already show: names, kinds, file paths, line numbers, links between them, strength, score and commits. Never source code or the AI's text. It is compressed, not encrypted, so whoever has the link can read it.
+- GitHub drops links somewhere between 32,000 and 33,000 characters (measured 31 Dec 2026), so ours stay within 30,000 and within the space the comment leaves. Larger maps keep their strongest items, each with its whole path, and the page says how many are missing.
+- The format has a version number. The page must keep reading older versions, because old comments keep their links.
+- `map-page` on the publish action changes the page's address, or turns the link off when empty.
+
+**The page**
+- Starts at the changed code and its first level. A click opens or closes the next level; long lists open a few at a time.
+- Search, filters by role, a list of all files, "open next level", collapse, zoom, drag, touch and keyboard use.
+- Selecting an item shows how the change gets there and links to the exact line.
+- Light and dark themes, colours checked for colour blindness, an icon and word for each role, and no motion for readers who ask for less.
+
+**Safety**
+- Anyone can make a link, so its content is untrusted: check every field, cap the unpacked size, show names only as text, and build links only to `https://github.com/`.
+- A strict content policy allows only the page's own files. No cookies, tracking or outside requests.
+- Say on the page that it draws what the link holds, and that the pull request has the real result.
+
+**Not now:** a password for private repositories. It would need a shared secret, and the comment already shows the same facts.
+
+**Accept when:**
+- the page reads what Python writes, for a real change, a very large one and hostile names
+- damaged, oversized and forged links show a clear message or harmless text, and never run code
+- the comment's other content is unchanged, and it stays under the size limit with the link
+- the link works from a real pull request, and every affected item can be reached on the page
+- the user has checked the page
+
 ## 14. Phase 7: hardening, deployment and demo
 
 - Retries with backoff for GitHub and AI calls, and repository size limits.
@@ -442,6 +477,7 @@ LLM_TIMEOUT_SECONDS=     LOG_LEVEL=INFO
 3. Choose the first OpenRouter model by the Phase 5 comparison.
 4. Run on GitHub Actions, not as a Docker service (31 Dec 2026). This replaces the laptop, tunnel and cloud VM plan. This project's GitHub repository will be public.
 5. No dashboard, React or PostgreSQL. All results appear on the pull request, with rich diagrams (30 Dec 2026).
+6. Keep the Phase 6 comment and its map as they are, and add a link to an interactive map on GitHub Pages (31 Dec 2026). The data travels in the link, compressed and not encrypted.
 
 ## 19. AI safety and guardrails
 

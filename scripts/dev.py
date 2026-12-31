@@ -33,6 +33,17 @@ LINT = [
     Step("ruff format", ROOT, (*UV, "ruff", "format", "--check", *PY_PATHS)),
     Step("mypy", BACKEND, (*UV, "mypy")),
     Step("eslint", INDEXER, ("npx", "--no-install", "eslint", ".")),
+    Step(
+        "eslint web",
+        ROOT / "web",
+        (
+            "node",
+            "../indexer-ts/node_modules/eslint/bin/eslint.js",
+            "-c",
+            "../indexer-ts/eslint.web.config.js",
+            ".",
+        ),
+    ),
     Step("tsc", INDEXER, ("npx", "--no-install", "tsc", "--noEmit")),
 ]
 TEST = [

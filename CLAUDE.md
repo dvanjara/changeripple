@@ -12,6 +12,7 @@ Predicts the regression risk of a GitHub pull request before merge. `PLAN.md` is
 - `evaluation/action/rehearse.sh /mnt/d/regression /mnt/d/changeripple-demo/full-stack-fastapi-template`, inside WSL, rehearses the GitHub action in a container
 - `evaluation/compare_models.py` compares live AI models. It costs money with `--go`: ask first. `evaluation/ai_safety/` has the fixed safety set
 - `backend/tests/samples/` holds the expected comments. After a wanted change, delete a sample, run its test to write it again, and read it
+- `web/` is the interactive map, hosted on GitHub Pages from `main`. Serve it with `python -m http.server`; its tests are in `indexer-ts/tests/web-map.test.js`. Old comments keep their links, so it must keep reading older link formats
 - One Python test: `uv run --project backend pytest backend/tests/test_cli.py -k name`
 - One TypeScript test: `npx vitest run tests/document.test.ts` in `indexer-ts/`
 

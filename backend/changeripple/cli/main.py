@@ -216,7 +216,10 @@ def action_publish(
         run = os.environ.get("GITHUB_RUN_ID", "")
         source = f"{os.environ['GITHUB_SERVER_URL']}/{repository}"
         url = f"{source}/actions/runs/{run}"
-        typer.echo(steps.publish(name, event, repository, github, result, url, explanation, source))
+        page = os.environ.get("MAP_PAGE", "")
+        typer.echo(
+            steps.publish(name, event, repository, github, result, url, explanation, source, page)
+        )
 
 
 app.add_typer(action, name="action")

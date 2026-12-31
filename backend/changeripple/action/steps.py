@@ -184,6 +184,7 @@ def publish(
     run_url: str,
     explanation: Path | None = None,
     source: str = "",
+    map_page: str = "",
 ) -> str:
     """Post the result, or say that there is none. Returns one line for the log.
 
@@ -209,7 +210,9 @@ def publish(
             for line, point in hidden_characters(text.replace("\r\n", "\n"))
         ]
         outcome = _explanation(result, explanation)
-        body = report.comment(result.analysis, in_text, outcome, result.facts, source)
+        body = report.comment(
+            result.analysis, in_text, outcome, result.facts, source, map_page, pull.number
+        )
         check = report.check(result.analysis, in_text, source)
         log = f"Published to pull request {pull.number}: {check.title}"
     _publish_both(github, pull, body, check)

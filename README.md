@@ -25,6 +25,12 @@ Copy the two files in [examples/](examples/) to `.github/workflows/` and pin the
 - A pull request can stop its own analysis, for example by deleting the trigger file, but can't fake a result.
 - GitHub may hold runs from new fork contributors until a maintainer approves them.
 
+## Interactive map
+
+The comment links to an [interactive map](https://dvanjara.github.io/changeripple/) that opens level by level: click an item to see what it affects next, search, or list all affected files.
+
+The map travels inside the link, so nothing is stored, and your browser doesn't send it to the server. It holds names, file paths and line numbers, never source code. It is compressed, not encrypted, so anyone you give the link to can read it. For a private repository, consider setting `map-page: ""` on the publish step, which removes the link, or host `web/` yourself and set its address there.
+
 ## How well it works
 
 With small faults injected into two open-source Python projects, the recommended tests included 91% (httpx) and 100% (demo app, only 6 faults) of the tests that failed, while skipping 73% and 91% of the suite. Many recommended tests still pass. See the [full results](evaluation/results/phase-2.md), including where simpler methods do better.
@@ -62,6 +68,7 @@ uv run scripts/dev.py test
 
 - `backend/`: Python package and command line
 - `indexer-ts/`: JavaScript and TypeScript indexer
+- `web/`: the interactive map, a static page without a build step
 - `action/`: the GitHub action
 - `examples/`: workflow files to copy
 - `evaluation/`: measurement scripts
