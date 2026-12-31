@@ -11,6 +11,7 @@ Predicts the regression risk of a GitHub pull request before merge. `PLAN.md` is
 - `evaluation/results/phase-2.md` has the measured results and how to repeat them. Tune only on the `tune` set, never on `report`
 - `evaluation/action/rehearse.sh /mnt/d/regression /mnt/d/changeripple-demo/full-stack-fastapi-template`, inside WSL, rehearses the GitHub action in a container
 - `evaluation/compare_models.py` compares live AI models. It costs money with `--go`: ask first. `evaluation/ai_safety/` has the fixed safety set
+- `backend/tests/samples/` holds the expected comments. After a wanted change, delete a sample, run its test to write it again, and read it
 - One Python test: `uv run --project backend pytest backend/tests/test_cli.py -k name`
 - One TypeScript test: `npx vitest run tests/document.test.ts` in `indexer-ts/`
 
