@@ -1,0 +1,6 @@
+# No host ports, so several copies of the demo stack can run at once.
+services:
+  db: { ports: !reset [] }
+  backend: { ports: !reset [] }
+  mailpit: { ports: !reset [] }
+  playwright: { ports: !reset [] }

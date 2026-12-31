@@ -22,3 +22,4 @@ Predicts the regression risk of a GitHub pull request before merge. `PLAN.md` is
 
 - Windows 10, 4 threads and 12 GB of RAM: run at most three heavy processes at once.
 - The demo repo is cloned at `D:\changeripple-demo\full-stack-fastapi-template`, outside this project. Treat it as read-only.
+- Docker Engine runs inside WSL (`wsl -d Ubuntu-26.04 -u root`). A disposable demo copy is in `/srv/demo/template`; `evaluation/demo-tests/run.sh` runs its tests.

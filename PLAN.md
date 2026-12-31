@@ -6,8 +6,9 @@ This file is self-contained: a coding agent should be able to build the solution
 
 Details for each phase are in `docs/phases/`.
 
-- Phase 0, setup: **Open.** WSL2 is installed and needs a Windows restart; then install Ubuntu and Docker Engine on D:, to check that the demo repo's tests run in a container. Everything else passed on 31 Dec 2026.
-- Phases 1 to 7: not started.
+- Phase 0, setup: **Done** on 31 Dec 2026. CI hasn't run yet; it needs approval to push, by Phase 4.
+- Phase 1, indexer and blast radius CLI: **In progress.**
+- Phases 2 to 7: not started.
 
 ## 1. Goal and scope
 
@@ -134,7 +135,7 @@ Edges point from the dependent to its dependency. Each stores file, line, confid
 - Choose the demo repo. First candidate: `fastapi/full-stack-fastapi-template`. If it fails the remaining checks, propose another.
   - Confirmed on 28 Dec 2026: MIT licence, active, 43 Python and 109 TypeScript files, backend pytest tests and Playwright browser tests.
   - Confirmed on 31 Dec 2026: Jedi and Tree-sitter handle its Python 3.14 code.
-  - Still to check: that its tests run in a container.
+  - Confirmed on 31 Dec 2026: its 58 backend tests and 62 browser tests pass in containers.
   - Known weakness: many recent PRs are dependency or tooling updates. Rely on fault injection for measurement, and pick a second repo for history replay in Phase 2.
 
 **Accept when:** one documented command each runs lint and tests, and both pass locally. Confirm CI once the user approves pushing the project to GitHub, no later than Phase 4.
