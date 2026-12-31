@@ -12,6 +12,7 @@ test noticed:
 import json
 import sys
 from collections.abc import Callable
+from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from statistics import mean
 
@@ -123,6 +124,20 @@ def main() -> None:
             )
         recall, caught, skipped, precision = (mean(column) for column in zip(*rows, strict=True))
         print(f"{name:<26}{recall:>8.0%}{caught:>8.0%}{skipped:>9.0%}{precision:>11.0%}")
+
+    # Recommended tests that passed, in a fixed random-like order, to be checked by hand
+    alarms = sorted(
+        (sha256(f"{fault['name']}{t.id}".encode()).hexdigest(), fault, t)
+        for fault, failed, result in cases
+        for t in result.tests
+        if t.id in suite.tests and t.id not in failed and t.id not in suite.unstable
+    )
+    print(f"\nSample of {len(alarms)} recommended tests that passed:")
+    for _, fault, test in alarms[:10]:
+        print(
+            f"  {test.score:.2f} {fault['symbol']} line {fault['line']} ({fault['what']}) <- {test.id}"
+        )
+        print("       " + " <- ".join(f"{e.source.split('#')[1]} [{e.kind}]" for e in test.path))
 
     print("\nWorst misses, all reached tests:")
     misses = sorted(

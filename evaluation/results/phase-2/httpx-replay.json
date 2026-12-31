@@ -1,0 +1,448 @@
+[
+ {
+  "commit": "364697efca",
+  "fix": false,
+  "changed": 2,
+  "risk": 41,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 24.62,
+   "test gap": 0.11,
+   "exposure": 0.0,
+   "history": 1.5
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/test_content.py"
+  ],
+  "ranks": [
+   16
+  ],
+  "reached": 27,
+  "named": [
+   0,
+   2
+  ],
+  "direct": [
+   1,
+   23
+  ]
+ },
+ {
+  "commit": "47f4a96ffa",
+  "fix": false,
+  "changed": 4,
+  "risk": 38,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 19.41,
+   "test gap": 0.24,
+   "exposure": 0.0,
+   "history": 3.75
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/test_decoders.py"
+  ],
+  "ranks": [
+   8
+  ],
+  "reached": 25,
+  "named": [
+   1,
+   1
+  ],
+  "direct": [
+   0,
+   5
+  ]
+ },
+ {
+  "commit": "7b19cd5f4b",
+  "fix": false,
+  "changed": 8,
+  "risk": 38,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 16.29,
+   "test gap": 0.0,
+   "exposure": 0.0,
+   "history": 6.75
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/client/test_headers.py",
+   "tests/test_utils.py"
+  ],
+  "ranks": [
+   1,
+   15
+  ],
+  "reached": 19,
+  "named": [
+   1,
+   2
+  ],
+  "direct": [
+   2,
+   16
+  ]
+ },
+ {
+  "commit": "1805ee0d22",
+  "fix": false,
+  "changed": 28,
+  "risk": 35,
+  "band": "medium",
+  "points": {
+   "change type": 25.0,
+   "reach": 2.83,
+   "test gap": 1.0,
+   "exposure": 0.0,
+   "history": 6.38
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/test_config.py"
+  ],
+  "ranks": [
+   14
+  ],
+  "reached": 21,
+  "named": [
+   1,
+   5
+  ],
+  "direct": [
+   1,
+   24
+  ]
+ },
+ {
+  "commit": "41597adffa",
+  "fix": false,
+  "changed": 13,
+  "risk": 41,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 21.18,
+   "test gap": 0.0,
+   "exposure": 0.0,
+   "history": 5.25
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/models/test_headers.py",
+   "tests/test_utils.py"
+  ],
+  "ranks": [
+   2,
+   19
+  ],
+  "reached": 26,
+  "named": [
+   1,
+   1
+  ],
+  "direct": [
+   2,
+   23
+  ]
+ },
+ {
+  "commit": "12be5c44ca",
+  "fix": false,
+  "changed": 3,
+  "risk": 35,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 15.06,
+   "test gap": 0.0,
+   "exposure": 0.0,
+   "history": 5.25
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/client/test_proxies.py"
+  ],
+  "ranks": [
+   1
+  ],
+  "reached": 20,
+  "named": [
+   0,
+   1
+  ],
+  "direct": [
+   1,
+   5
+  ]
+ },
+ {
+  "commit": "e9cabc8e1d",
+  "fix": false,
+  "changed": 11,
+  "risk": 40,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 20.24,
+   "test gap": 0.0,
+   "exposure": 0.0,
+   "history": 4.88
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/test_api.py",
+   "tests/test_config.py"
+  ],
+  "ranks": [
+   19,
+   2
+  ],
+  "reached": 20,
+  "named": [
+   1,
+   2
+  ],
+  "direct": [
+   1,
+   10
+  ]
+ },
+ {
+  "commit": "5dda2aa306",
+  "fix": false,
+  "changed": 2,
+  "risk": 37,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 19.61,
+   "test gap": 0.22,
+   "exposure": 0.0,
+   "history": 2.25
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/models/test_url.py"
+  ],
+  "ranks": [
+   2
+  ],
+  "reached": 27,
+  "named": [
+   1,
+   1
+  ],
+  "direct": [
+   1,
+   13
+  ]
+ },
+ {
+  "commit": "ba2e51215e",
+  "fix": false,
+  "changed": 5,
+  "risk": 51,
+  "band": "medium",
+  "points": {
+   "change type": 25.0,
+   "reach": 22.06,
+   "test gap": 0.21,
+   "exposure": 0.0,
+   "history": 3.75
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/models/test_url.py"
+  ],
+  "ranks": [
+   4
+  ],
+  "reached": 28,
+  "named": [
+   1,
+   1
+  ],
+  "direct": [
+   1,
+   14
+  ]
+ },
+ {
+  "commit": "d293374b66",
+  "fix": false,
+  "changed": 7,
+  "risk": 41,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 22.06,
+   "test gap": 0.26,
+   "exposure": 0.0,
+   "history": 3.38
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/models/test_url.py"
+  ],
+  "ranks": [
+   4
+  ],
+  "reached": 27,
+  "named": [
+   0,
+   0
+  ],
+  "direct": [
+   0,
+   1
+  ]
+ },
+ {
+  "commit": "9fd6f0ca66",
+  "fix": false,
+  "changed": 1,
+  "risk": 38,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 21.46,
+   "test gap": 0.0,
+   "exposure": 0.0,
+   "history": 1.88
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/client/test_auth.py",
+   "tests/models/test_requests.py",
+   "tests/models/test_responses.py",
+   "tests/models/test_whatwg.py",
+   "tests/test_content.py",
+   "tests/test_main.py"
+  ],
+  "ranks": [
+   16,
+   6,
+   7,
+   null,
+   1,
+   24
+  ],
+  "reached": 24,
+  "named": [
+   1,
+   1
+  ],
+  "direct": [
+   0,
+   0
+  ]
+ },
+ {
+  "commit": "8e36f2bc68",
+  "fix": false,
+  "changed": 70,
+  "risk": 54,
+  "band": "medium",
+  "points": {
+   "change type": 25.0,
+   "reach": 22.12,
+   "test gap": 0.58,
+   "exposure": 0.0,
+   "history": 6.0
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/client/test_proxies.py",
+   "tests/models/test_url.py",
+   "tests/test_asgi.py",
+   "tests/test_config.py",
+   "tests/test_utils.py",
+   "tests/test_wsgi.py"
+  ],
+  "ranks": [
+   8,
+   null,
+   12,
+   14,
+   18,
+   19
+  ],
+  "reached": 26,
+  "named": [
+   4,
+   9
+  ],
+  "direct": [
+   6,
+   25
+  ]
+ },
+ {
+  "commit": "49d74a2e7f",
+  "fix": false,
+  "changed": 1,
+  "risk": 42,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 23.53,
+   "test gap": 0.0,
+   "exposure": 0.0,
+   "history": 3.38
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/client/test_headers.py"
+  ],
+  "ranks": [
+   1
+  ],
+  "reached": 26,
+  "named": [
+   0,
+   1
+  ],
+  "direct": [
+   0,
+   1
+  ]
+ },
+ {
+  "commit": "7c0cda153d",
+  "fix": false,
+  "changed": 1,
+  "risk": 42,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 22.06,
+   "test gap": 0.26,
+   "exposure": 0.0,
+   "history": 4.88
+  },
+  "test_files": 31,
+  "answer": [
+   "tests/models/test_url.py"
+  ],
+  "ranks": [
+   4
+  ],
+  "reached": 27,
+  "named": [
+   0,
+   0
+  ],
+  "direct": [
+   0,
+   1
+  ]
+ }
+]

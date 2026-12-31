@@ -220,3 +220,31 @@ def test_co_changing_files_are_shown_with_their_evidence(repo: Path) -> None:
     assert "app/rates.py (5 of 6 commits to app/pricing.py)" in output
     assert "Risk: " in output
     assert "not a probability" in output
+
+
+def test_equal_scores_are_ordered_by_node_id(repo: Path) -> None:
+    names = ("c", "a", "b")
+    base = {
+        "app/pricing.py": BASE["app/pricing.py"],
+        **{
+            f"tests/test_{n}.py": "from app.pricing import discount\n"
+            f"def test_{n}(): discount(1)\ndef test_{n}{n}(): discount(1)\n"
+            for n in names
+        },
+    }
+    result = run(repo, {"app/pricing.py": "def discount(p):\n    return 0\n"}, base)
+
+    assert len({t.score for t in result.tests}) == 1
+    assert len(result.tests) == 6
+    assert [t.id for t in result.tests] == sorted(t.id for t in result.tests)
+    assert [i.id for i in result.impacted] == sorted(i.id for i in result.impacted)
+
+
+def test_editing_a_test_too_does_not_change_the_score(repo: Path) -> None:
+    alone = run(repo, {"app/pricing.py": "def discount(p):\n    return 0\n"})
+    test = f"def helper(): ...\n{BASE['tests/test_cart.py']}"
+    commit_files(repo, {"tests/test_cart.py": test})
+    both = analyze(GitRepo(repo), "main", "feature")
+
+    assert "tests/test_cart.py" in {c.file for c in both.changes}
+    assert both.risk == alone.risk

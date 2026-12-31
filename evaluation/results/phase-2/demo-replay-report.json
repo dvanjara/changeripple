@@ -1,0 +1,232 @@
+[
+ {
+  "commit": "f67af697eb",
+  "fix": false,
+  "changed": 4,
+  "risk": 68,
+  "band": "high",
+  "points": {
+   "change type": 25.0,
+   "reach": 13.04,
+   "test gap": 12.63,
+   "exposure": 12.19,
+   "history": 5.25
+  },
+  "test_files": 8,
+  "answer": [
+   "backend/app/tests/api/routes/test_users.py",
+   "backend/app/tests/crud/test_user.py"
+  ],
+  "ranks": [
+   4,
+   1
+  ],
+  "reached": 4,
+  "named": [
+   2,
+   2
+  ],
+  "direct": [
+   2,
+   2
+  ]
+ },
+ {
+  "commit": "11fe2a00ed",
+  "fix": false,
+  "changed": 5,
+  "risk": 56,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 16.22,
+   "test gap": 12.86,
+   "exposure": 7.5,
+   "history": 4.88
+  },
+  "test_files": 8,
+  "answer": [
+   "backend/app/tests/api/routes/test_users.py"
+  ],
+  "ranks": [
+   2
+  ],
+  "reached": 2,
+  "named": [
+   1,
+   3
+  ],
+  "direct": [
+   1,
+   2
+  ]
+ },
+ {
+  "commit": "b9cbb4f8f4",
+  "fix": false,
+  "changed": 16,
+  "risk": 78,
+  "band": "high",
+  "points": {
+   "change type": 25.0,
+   "reach": 23.17,
+   "test gap": 10.0,
+   "exposure": 15.0,
+   "history": 4.5
+  },
+  "test_files": 8,
+  "answer": [
+   "backend/app/tests/api/api_v1/test_login.py",
+   "backend/app/tests/api/api_v1/test_users.py"
+  ],
+  "ranks": [
+   4,
+   1
+  ],
+  "reached": 8,
+  "named": [
+   1,
+   2
+  ],
+  "direct": [
+   2,
+   4
+  ]
+ },
+ {
+  "commit": "a230f4fb2c",
+  "fix": true,
+  "changed": 11,
+  "risk": 78,
+  "band": "high",
+  "points": {
+   "change type": 25.0,
+   "reach": 25.0,
+   "test gap": 10.26,
+   "exposure": 15.0,
+   "history": 2.62
+  },
+  "test_files": 8,
+  "answer": [
+   "backend/app/tests/api/api_v1/test_items.py",
+   "backend/app/tests/api/api_v1/test_login.py",
+   "backend/app/tests/api/api_v1/test_users.py",
+   "backend/app/tests/scripts/test_backend_pre_start.py",
+   "backend/app/tests/scripts/test_celery_pre_start.py",
+   "backend/app/tests/scripts/test_test_pre_start.py"
+  ],
+  "ranks": [
+   2,
+   3,
+   4,
+   6,
+   7,
+   8
+  ],
+  "reached": 8,
+  "named": [
+   1,
+   2
+  ],
+  "direct": [
+   6,
+   8
+  ]
+ },
+ {
+  "commit": "f5ccd4a59c",
+  "fix": false,
+  "changed": 3,
+  "risk": 44,
+  "band": "medium",
+  "points": {
+   "change type": 15.0,
+   "reach": 8.16,
+   "test gap": 15.0,
+   "exposure": 2.81,
+   "history": 2.62
+  },
+  "test_files": 8,
+  "answer": [
+   "backend/app/tests/api/api_v1/test_login.py"
+  ],
+  "ranks": [
+   1
+  ],
+  "reached": 1,
+  "named": [
+   1,
+   1
+  ],
+  "direct": [
+   1,
+   2
+  ]
+ },
+ {
+  "commit": "d4e35a0dfd",
+  "fix": false,
+  "changed": 14,
+  "risk": 66,
+  "band": "high",
+  "points": {
+   "change type": 15.0,
+   "reach": 22.64,
+   "test gap": 11.24,
+   "exposure": 15.0,
+   "history": 2.25
+  },
+  "test_files": 8,
+  "answer": [
+   "backend/app/tests/api/api_v1/test_login.py",
+   "backend/app/tests/api/api_v1/test_users.py"
+  ],
+  "ranks": [
+   1,
+   2
+  ],
+  "reached": 4,
+  "named": [
+   2,
+   3
+  ],
+  "direct": [
+   2,
+   3
+  ]
+ },
+ {
+  "commit": "541dd75ce9",
+  "fix": true,
+  "changed": 9,
+  "risk": 70,
+  "band": "high",
+  "points": {
+   "change type": 25.0,
+   "reach": 16.4,
+   "test gap": 14.0,
+   "exposure": 14.06,
+   "history": 0.38
+  },
+  "test_files": 6,
+  "answer": [
+   "backend/app/tests/api/api_v1/test_items.py",
+   "backend/app/tests/api/api_v1/test_login.py",
+   "backend/app/tests/api/api_v1/test_users.py"
+  ],
+  "ranks": [
+   null,
+   1,
+   2
+  ],
+  "reached": 2,
+  "named": [
+   2,
+   3
+  ],
+  "direct": [
+   2,
+   3
+  ]
+ }
+]

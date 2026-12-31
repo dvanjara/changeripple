@@ -137,7 +137,10 @@ def score_risk(
     """The risk of a change, and the affected symbols that no test reaches."""
     settings = settings or RiskSettings()
     # Changes to tests can't break the product.
-    changes = [c for c in changes if not c.id.endswith(":test")]
+    nodes = (*before.nodes.values(), *after.nodes.values())
+    test_files = {n.file for n in nodes if n.kind == NodeKind.TEST}
+    changes = [c for c in changes if c.file not in test_files]
+    history = [h for h in history if h.file not in test_files]
     code = [i for i in impacted if i.kind not in (NodeKind.TEST, NodeKind.FILE)]
 
     kind, kind_evidence = _change_type(changes, before, after, settings)
