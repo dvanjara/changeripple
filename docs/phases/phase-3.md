@@ -1,6 +1,6 @@
 # Phase 3: analysis on GitHub Actions
 
-**Status:** open. Built and rehearsed in a container; the checks on real GitHub runs need approval to push
+**Status:** open. Built, rehearsed and pushed; the checks on real pull requests are left
 **Date:** 31 Dec 2026
 
 ## What was built
@@ -38,6 +38,8 @@ Workflow files pass `actionlint`. The one `zizmor` finding, the `workflow_run` t
 - If one branch has open pull requests to two base branches, only the oldest is analysed.
 - A pull request to a branch other than the default one reuses a graph only if its merge base was once pushed to the default branch.
 
+On GitHub, CI passes, and a push to `dvanjara/changeripple-test` built the graph without network access.
+
 ## Needed to close
 
-- Approval to create the public repository and a test repository, and to push.
+- Test pull requests in `dvanjara/changeripple-test`: from `items-route`, from `edit-trigger`, and from a fork under another account or organisation.

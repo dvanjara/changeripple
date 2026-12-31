@@ -1,5 +1,5 @@
 # Copy to .github/workflows/changeripple.yml
-# Replace OWNER and COMMIT. Always pin the full commit, not a branch or tag.
+# Replace COMMIT. Always pin the full commit, not a branch or tag.
 name: ChangeRipple
 
 on:
@@ -34,4 +34,4 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: OWNER/changeripple/action/analyse@COMMIT
+      - uses: dvanjara/changeripple/action/analyse@COMMIT
