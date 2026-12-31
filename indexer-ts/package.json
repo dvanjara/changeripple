@@ -7,9 +7,9 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
     "lint": "eslint . && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "start": "node src/main.ts"
   },
   "dependencies": {
     "typescript": "6.0.3"
