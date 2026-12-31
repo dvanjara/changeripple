@@ -2,6 +2,7 @@
 
 `fetch` has a token and network access, but only moves git objects. `run` reads code, and
 gets neither. They exchange one small file, the target.
+`publish` may write to the pull request, and sees only the finished result.
 """
 
 import json
@@ -12,10 +13,13 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from changeripple.analysis import analyze, find_graph_key, index_commit
-from changeripple.core.result import PullRequestResult
+from changeripple.core.hidden import hidden_characters
+from changeripple.core.model import HiddenCharacter
+from changeripple.core.result import PullRequestResult, ResultError, read_result
+from changeripple.report import pull_request as report
 from changeripple.store.graphs import GraphStore
 from changeripple.vcs.git import GitRepo
-from changeripple.vcs.github import GitHub, PullRequest
+from changeripple.vcs.provider import Check, PullRequest, VCSProvider
 
 BASE = "refs/changeripple/base"
 HEAD = "refs/changeripple/head"
@@ -35,7 +39,7 @@ class Target(BaseModel):
     reason: str = ""
 
 
-def _asked_for(name: str, event: Mapping[str, Any], github: GitHub) -> PullRequest | str:
+def _asked_for(name: str, event: Mapping[str, Any], github: VCSProvider) -> PullRequest | str:
     """The pull request an event is about, or the reason to skip it."""
     if name == "workflow_dispatch":
         number = str((event.get("inputs") or {}).get("number", ""))
@@ -62,7 +66,9 @@ def _asked_for(name: str, event: Mapping[str, Any], github: GitHub) -> PullReque
     return "the pull request is a draft" if pull.draft else pull
 
 
-def fetch(name: str, event: Mapping[str, Any], repository: str, github: GitHub, to: Path) -> Target:
+def fetch(
+    name: str, event: Mapping[str, Any], repository: str, github: VCSProvider, to: Path
+) -> Target:
     repo_folder = to / "repo"
     if name == "push":
         if event.get("deleted"):
@@ -108,6 +114,52 @@ def run(folder: Path) -> str:
     (folder / "result.json").write_text(result.model_dump_json(by_alias=True), "utf-8")
     how = "a saved graph" if reused else "a new graph"
     return f"Pull request {target.number}: {analysis.status.value}, using {how} for the base"
+
+
+def publish(
+    name: str,
+    event: Mapping[str, Any],
+    repository: str,
+    github: VCSProvider,
+    result_file: Path,
+    run_url: str,
+) -> str:
+    """Post the result, or say that there is none. Returns one line for the log.
+
+    The pull request is looked up again rather than taken from the result, so that a wrong
+    result can't reach another pull request.
+    """
+    pull = _asked_for(name, event, github)
+    if isinstance(pull, str):
+        return f"Not published: {pull}"
+    try:
+        result = read_result(result_file)
+        if (result.repository, result.number) != (repository, pull.number):
+            raise ResultError("the result file is about another pull request")
+    except ResultError as error:
+        body, check = report.failure(run_url)
+        log = f"Published a failure notice: {error}"
+    else:
+        if result.head != pull.head:
+            return "Not published: the pull request has a newer commit"
+        in_text = [
+            HiddenCharacter(file=part, line=line, code_point=point)
+            for part, text in (("title", pull.title), ("description", pull.body))
+            for line, point in hidden_characters(text.replace("\r\n", "\n"))
+        ]
+        body = report.comment(result.analysis, in_text)
+        check = report.check(result.analysis, in_text)
+        log = f"Published to pull request {pull.number}: {check.title}"
+    _publish_both(github, pull, body, check)
+    return log
+
+
+def _publish_both(github: VCSProvider, pull: PullRequest, body: str, check: Check) -> None:
+    """A problem with one of the two must not hold back the other."""
+    try:
+        github.publish_check(pull.head, check)
+    finally:
+        github.publish_comment(pull.number, body)
 
 
 def write_target(folder: Path, target: Target, outputs: Path | None) -> None:

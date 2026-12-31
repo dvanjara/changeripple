@@ -153,7 +153,7 @@ def test_confidence_drops_with_what_was_not_analysed(repo: Path) -> None:
 
     assert full.confidence.level is Level.HIGH
     assert partial.confidence.level is Level.LOW
-    assert "3 changed files were not assessed" in partial.confidence.reasons
+    assert "changed files not assessed: 3" in partial.confidence.reasons
 
 
 def test_a_framework_warning_prevents_high_confidence() -> None:

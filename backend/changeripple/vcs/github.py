@@ -1,33 +1,27 @@
-"""Read pull requests and commits from GitHub. PR content is treated as untrusted data."""
+"""Read pull requests and commits from GitHub, and publish results. PR text is untrusted."""
 
 import base64
 import json
 import os
 import subprocess
 from collections.abc import Mapping
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
+from changeripple.vcs.provider import MARKER, Check, PullRequest
+
 _TIMEOUT_SECONDS = 30
 _FETCH_SECONDS = 600
+_PAGE = 100
+# The author of everything posted with the token of a workflow run
+_AUTHOR = "github-actions[bot]"
 
 
 class GitHubError(Exception):
     pass
-
-
-@dataclass(frozen=True)
-class PullRequest:
-    number: int
-    base_branch: str
-    head: str
-    head_repository: int | None
-    open: bool
-    draft: bool
 
 
 def _pull_request(data: Mapping[str, Any]) -> PullRequest:
@@ -40,6 +34,8 @@ def _pull_request(data: Mapping[str, Any]) -> PullRequest:
         head_repository=int(source["id"]) if source else None,
         open=data["state"] == "open",
         draft=bool(data["draft"]),
+        title=str(data.get("title") or ""),
+        body=str(data.get("body") or ""),
     )
 
 
@@ -57,23 +53,28 @@ class GitHub:
         self._server = server.rstrip("/")
 
     def _get(self, path: str, **query: str) -> Any:
-        url = f"{self._api}/repos/{self._repository}{path}"
+        return self._send("GET", f"{path}?{urlencode(query)}" if query else path)
+
+    def _send(self, method: str, path: str, content: Mapping[str, Any] | None = None) -> Any:
         request = Request(  # noqa: S310 - the address comes from the runner's own settings
-            f"{url}?{urlencode(query)}" if query else url,
+            f"{self._api}/repos/{self._repository}{path}",
+            data=None if content is None else json.dumps(content).encode(),
             headers={
                 "Accept": "application/vnd.github+json",
                 "Authorization": f"Bearer {self._token}",
+                "Content-Type": "application/json",
                 "User-Agent": "changeripple",
                 "X-GitHub-Api-Version": "2022-11-28",
             },
+            method=method,
         )
         try:
             with urlopen(request, timeout=_TIMEOUT_SECONDS) as response:  # noqa: S310
                 return json.load(response)
         except HTTPError as error:
-            raise GitHubError(f"GitHub answered {error.code} for {path}") from None
+            raise GitHubError(f"GitHub answered {error.code} to {method} {path}") from None
         except URLError, TimeoutError, ValueError:
-            raise GitHubError(f"GitHub can't be reached for {path}") from None
+            raise GitHubError(f"GitHub can't be reached for {method} {path}") from None
 
     def pull_request(self, number: int) -> PullRequest:
         return _pull_request(self._get(f"/pulls/{number}"))
@@ -92,6 +93,44 @@ class GitHub:
             if pull.head == head and pull.head_repository == repository
         ]
         return min(matching, key=lambda p: p.number, default=None)
+
+    def _own_comment(self, number: int) -> int | None:
+        """Our comment. Anyone can copy the marker, so its author must match as well."""
+        page = 1
+        while True:
+            comments = self._get(f"/issues/{number}/comments", per_page=str(_PAGE), page=str(page))
+            for found in comments:
+                author = found["user"] or {}
+                if (
+                    author.get("login") == _AUTHOR
+                    and author.get("type") == "Bot"
+                    and str(found["body"]).startswith(MARKER)
+                ):
+                    return int(found["id"])
+            if len(comments) < _PAGE:
+                return None
+            page += 1
+
+    def publish_comment(self, number: int, body: str) -> None:
+        """Update our comment on the pull request, or add it the first time."""
+        found = self._own_comment(number)
+        if found is None:
+            self._send("POST", f"/issues/{number}/comments", {"body": body})
+        else:
+            self._send("PATCH", f"/issues/comments/{found}", {"body": body})
+
+    def publish_check(self, commit: str, check: Check) -> None:
+        output = {"title": check.title, "summary": check.summary}
+        if check.text:
+            output["text"] = check.text
+        content = {
+            "name": "ChangeRipple risk",
+            "head_sha": commit,
+            "status": "completed",
+            "conclusion": check.conclusion,
+            "output": output,
+        }
+        self._send("POST", "/check-runs", content)
 
     def fetch(self, folder: Path, refs: Mapping[str, str]) -> None:
         """Fetch refs as objects into a bare repository. Nothing is ever checked out."""

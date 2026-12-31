@@ -31,7 +31,7 @@ def rate_confidence(
     severe = False
     skipped = [s.path for s in not_assessed if not _HARMLESS.search(s.path)] + list(sensitive)
     if skipped:
-        reasons.append(f"{len(skipped)} changed files were not assessed")
+        reasons.append(f"changed files not assessed: {len(skipped)}")
         severe |= len(skipped) > len(changed) / 2
     if frameworks:
         reasons.append(f"frameworks not analysed: {', '.join(f.name for f in frameworks)}")

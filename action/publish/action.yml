@@ -1,0 +1,35 @@
+name: ChangeRipple publish
+description: Post the result of the analysis as a comment and a check. It never blocks a merge.
+
+inputs:
+  github-token:
+    description: Needs write access to pull requests and checks
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    # Missing when the analysis failed. The next step then says so on the pull request.
+    - name: Get the result
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: changeripple-result
+        path: ${{ runner.temp }}/changeripple
+
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: "0.14.0"
+        enable-cache: false
+        ignore-empty-workdir: true
+
+    - name: Install ChangeRipple
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/../scripts/install.sh" --python-only
+
+    - name: Publish
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        "$GITHUB_ACTION_PATH/../../backend/.venv/bin/changeripple" action publish "$RUNNER_TEMP/changeripple/result.json"

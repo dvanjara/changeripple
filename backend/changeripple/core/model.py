@@ -239,6 +239,14 @@ class SkippedFile(_Model):
     reason: str
 
 
+class HiddenCharacter(_Model):
+    """An invisible or reordering character. Line 0 means the file's name."""
+
+    file: str
+    line: int
+    code_point: str = Field(pattern=r"^U\+[0-9A-F]{4,6}$")
+
+
 class AnalysisStatus(StrEnum):
     ASSESSED = "assessed"
     NO_IMPACT = "no impact found"
@@ -265,6 +273,7 @@ class Analysis(_Model):
     not_assessed: tuple[SkippedFile, ...] = ()
     sensitive: tuple[str, ...] = ()
     frameworks: tuple[Framework, ...] = ()
+    hidden: tuple[HiddenCharacter, ...] = ()
     # Only those in changed or impacted files; `stats` covers the whole repository
     unresolved: tuple[Unresolved, ...] = ()
     stats: Stats = Stats()

@@ -2,11 +2,11 @@
 
 import os
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -18,10 +18,12 @@ from changeripple.cli.text import analysis_text, path_text
 from changeripple.core.config import ConfigError
 from changeripple.graph.traverse import Graph
 from changeripple.indexers.typescript import IndexerError
+from changeripple.report.pull_request import comment
 from changeripple.store.graphs import GraphStore
 from changeripple.testselect.coverage import CoverageError, read_coverage
 from changeripple.vcs.git import GitError, GitRepo
 from changeripple.vcs.github import GitHub, GitHubError
+from changeripple.vcs.provider import Check
 
 action = typer.Typer(no_args_is_help=True, help="Steps of the GitHub action.")
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False)
@@ -36,6 +38,7 @@ Graphs = Annotated[
 class Format(StrEnum):
     TEXT = "text"
     JSON = "json"
+    MARKDOWN = "markdown"
 
 
 @contextmanager
@@ -114,6 +117,8 @@ def analyze(
         result = run_analysis(GitRepo(repo), base, head, coverage=tests, graphs=store)
         if output is Format.JSON:
             typer.echo(result.model_dump_json(by_alias=True, indent=2))
+        elif output is Format.MARKDOWN:
+            typer.echo(comment(result))
         else:
             typer.echo(analysis_text(result))
 
@@ -142,19 +147,24 @@ def explain_path(
 Folder = Annotated[Path, typer.Argument(help="Where the steps keep their files", file_okay=False)]
 
 
+def _job(kind: type[GitHub] = GitHub) -> tuple[str, Mapping[str, Any], GitHub]:
+    """The event that started this run, and access to its repository."""
+    settings = os.environ
+    github = kind(
+        settings["GITHUB_REPOSITORY"], settings["GITHUB_TOKEN"], settings["GITHUB_API_URL"],
+        settings["GITHUB_SERVER_URL"],
+    )  # fmt: skip
+    event = steps.read_event(Path(settings["GITHUB_EVENT_PATH"]))
+    return settings["GITHUB_EVENT_NAME"], event, github
+
+
 @action.command("fetch")
 def action_fetch(folder: Folder) -> None:
     """Fetch what the current event is about. Needs a token and network access."""
     with _errors():
-        settings = os.environ
-        repository = settings["GITHUB_REPOSITORY"]
-        github = GitHub(
-            repository, settings["GITHUB_TOKEN"], settings["GITHUB_API_URL"],
-            settings["GITHUB_SERVER_URL"],
-        )  # fmt: skip
-        event = steps.read_event(Path(settings["GITHUB_EVENT_PATH"]))
-        target = steps.fetch(settings["GITHUB_EVENT_NAME"], event, repository, github, folder)
-        output = settings.get("GITHUB_OUTPUT")
+        name, event, github = _job()
+        target = steps.fetch(name, event, os.environ["GITHUB_REPOSITORY"], github, folder)
+        output = os.environ.get("GITHUB_OUTPUT")
         steps.write_target(folder, target, Path(output) if output else None)
         typer.echo(f"{target.mode} {target.number or ''} {target.reason}".strip())
 
@@ -164,6 +174,30 @@ def action_run(folder: Folder) -> None:
     """Analyse what was fetched. Needs no token and no network access."""
     with _errors():
         typer.echo(steps.run(folder))
+
+
+class _Preview(GitHub):
+    """Reads from GitHub, but prints what would be published."""
+
+    def publish_comment(self, number: int, body: str) -> None:
+        typer.echo(f"--- comment on {number}\n{body}")
+
+    def publish_check(self, commit: str, check: Check) -> None:
+        typer.echo(f"--- check on {commit}: {check.conclusion}, {check.title}\n{check.text}")
+
+
+@action.command("publish")
+def action_publish(
+    result: Annotated[Path, typer.Argument(help="The result file, which may be missing")],
+    dry_run: Annotated[bool, typer.Option(help="Print instead of publishing")] = False,
+) -> None:
+    """Post the result on the pull request. Needs a token that may write there."""
+    with _errors():
+        name, event, github = _job(_Preview if dry_run else GitHub)
+        repository = os.environ["GITHUB_REPOSITORY"]
+        run = os.environ.get("GITHUB_RUN_ID", "")
+        url = f"{os.environ['GITHUB_SERVER_URL']}/{repository}/actions/runs/{run}"
+        typer.echo(steps.publish(name, event, repository, github, result, url))
 
 
 app.add_typer(action, name="action")

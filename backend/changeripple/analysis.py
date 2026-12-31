@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from changeripple.changes.detect import detect_changes
+from changeripple.changes.hidden import find_hidden
 from changeripple.core.blocklist import BlockList
 from changeripple.core.config import RepoConfig
 from changeripple.core.model import (
@@ -106,13 +107,14 @@ def analyze(
     rules = _rules(repo, base_ref, head_ref)
     base, head, config, block_list = rules.base, rules.head, rules.config, rules.block_list
 
-    old_files = {e.path: (e.blob, e.mode) for e in repo.tree(base)}
-    new_files = {e.path: (e.blob, e.mode) for e in repo.tree(head)}
+    old_files = {e.path: e for e in repo.tree(base)}
+    new_files = {e.path: e for e in repo.tree(head)}
     changed = sorted(
         p for p in old_files.keys() | new_files.keys() if old_files.get(p) != new_files.get(p)
     )
     sensitive = tuple(p for p in changed if block_list.blocks(p))
     readable = [p for p in changed if p not in sensitive]
+    hidden = find_hidden(repo, old_files, new_files, readable, rules.renamed)
     if not any(is_code(p) and not is_ignored(p, config) for p in readable):
         return Analysis(
             status=AnalysisStatus.NOT_ASSESSED,
@@ -122,6 +124,7 @@ def analyze(
                 SkippedFile(path=p, reason=_why_not(p, config, {})) for p in readable
             ),
             sensitive=sensitive,
+            hidden=hidden,
         )
 
     before = _base_snapshot(repo, rules, graphs)
@@ -161,6 +164,7 @@ def analyze(
             "head": head,
             "not_assessed": not_assessed,
             "sensitive": sensitive,
+            "hidden": hidden,
             "frameworks": relevant,
             "unresolved": unresolved,
             "stats": after.document.stats,

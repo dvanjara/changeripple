@@ -2,7 +2,15 @@
 
 from collections.abc import Iterable, Sequence
 
-from changeripple.core.model import Analysis, AnalysisStatus, Edge, Impacted, NodeKind
+from changeripple.core.hidden import reveal
+from changeripple.core.model import (
+    Analysis,
+    AnalysisStatus,
+    Edge,
+    HiddenCharacter,
+    Impacted,
+    NodeKind,
+)
 
 _ROWS = 15
 
@@ -24,6 +32,10 @@ def _rows(items: Sequence[str], limit: int = _ROWS) -> Iterable[str]:
 
 def _impacted(items: Sequence[Impacted]) -> Iterable[str]:
     return _rows([f"{i.score:.2f}  {i.id}  ({i.file}:{i.start})" for i in items])
+
+
+def where(hidden: HiddenCharacter) -> str:
+    return f"line {hidden.line}" if hidden.line else "in the file name"
 
 
 def analysis_text(result: Analysis) -> str:
@@ -53,6 +65,10 @@ def analysis_text(result: Analysis) -> str:
                 f"{'; '.join(factor.evidence)}"
             )
     section("Sensitive file changed, not read", _rows(result.sensitive))
+    section(
+        "Hidden characters, which can disguise code",
+        _rows([f"{h.code_point} in {reveal(h.file)}, {where(h)}" for h in result.hidden]),
+    )
     section("Not assessed", _rows([f"{s.path} ({s.reason})" for s in result.not_assessed]))
     section(
         "Framework detected but not analysed",
