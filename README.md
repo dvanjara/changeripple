@@ -2,7 +2,7 @@
 
 Shows what a pull request could break before it is merged: affected code, a regression risk score with reasons, and the tests to run. Results appear on the pull request itself.
 
-**Status:** early development. The command line finds what a change affects in Python and JavaScript/TypeScript repositories, scores the risk with reasons, and ranks the tests to run. The GitHub App and AI explanation aren't built yet. See [PLAN.md](PLAN.md) for the design and progress.
+**Status:** early development. The command line finds what a change affects in Python and JavaScript/TypeScript repositories, scores the risk with reasons, and ranks the tests to run. A GitHub action runs the same analysis on pull requests; posting the result as a comment and the AI explanation aren't built yet. See [PLAN.md](PLAN.md) for the design and progress.
 
 ## Use
 
@@ -15,6 +15,14 @@ uv run --project backend changeripple explain-path PATH_TO_REPO --from NODE_ID -
 Add `--coverage FILE` to use a coverage.py JSON report with contexts, or an LCOV file with test names.
 
 Only committed code is read. It is never run, and sensitive files such as `.env` are never opened.
+
+## Use on GitHub
+
+Copy the two files in [examples/](examples/) to `.github/workflows/` and pin the action to a full commit. No server is needed. For now the result is a workflow artifact, `changeripple-result`.
+
+- The analysis job can only read, has no secrets, and runs without network access.
+- A pull request can stop its own analysis, for example by deleting the trigger file, but can't fake a result.
+- GitHub may hold runs from new fork contributors until a maintainer approves them.
 
 ## How well it works
 
@@ -41,5 +49,7 @@ uv run scripts/dev.py test
 
 - `backend/`: Python package and command line
 - `indexer-ts/`: JavaScript and TypeScript indexer
+- `action/`: the GitHub action
+- `examples/`: workflow files to copy
 - `evaluation/`: measurement scripts
 - `docs/phases/`: notes on each build phase

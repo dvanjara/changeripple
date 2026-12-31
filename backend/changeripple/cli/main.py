@@ -1,5 +1,6 @@
 """Entry point for the `changeripple` command."""
 
+import os
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -10,18 +11,26 @@ from typing import Annotated
 import typer
 
 from changeripple import __version__
+from changeripple.action import steps
 from changeripple.analysis import analyze as run_analysis
 from changeripple.analysis import index_commit
 from changeripple.cli.text import analysis_text, path_text
 from changeripple.core.config import ConfigError
 from changeripple.graph.traverse import Graph
 from changeripple.indexers.typescript import IndexerError
+from changeripple.store.graphs import GraphStore
 from changeripple.testselect.coverage import CoverageError, read_coverage
 from changeripple.vcs.git import GitError, GitRepo
+from changeripple.vcs.github import GitHub, GitHubError
 
+action = typer.Typer(no_args_is_help=True, help="Steps of the GitHub action.")
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False)
 
 Repo = Annotated[Path, typer.Argument(help="A local git repository", exists=True, file_okay=False)]
+
+Graphs = Annotated[
+    Path | None, typer.Option(help="Keep graphs in this folder and reuse them", file_okay=False)
+]
 
 
 class Format(StrEnum):
@@ -34,7 +43,9 @@ def _errors() -> Iterator[None]:
     """Show known errors plainly. Others name only their type, as details may quote code."""
     try:
         yield
-    except (GitError, ConfigError, IndexerError, CoverageError) as error:
+    except (
+        GitError, ConfigError, IndexerError, CoverageError, GitHubError, steps.ActionError
+    ) as error:  # fmt: skip
         typer.echo(f"Error: {error}", err=True)
         raise typer.Exit(1) from None
     except typer.Exit:
@@ -63,10 +74,11 @@ def index(
     repo: Repo,
     commit: Annotated[str, typer.Option(help="Commit, branch or tag")] = "HEAD",
     out: Annotated[Path | None, typer.Option(help="Write the graph to this JSON file")] = None,
+    graphs: Graphs = None,
 ) -> None:
     """Build the dependency graph of one commit."""
     with _errors():
-        result = index_commit(GitRepo(repo), commit)
+        result = index_commit(GitRepo(repo), commit, GraphStore(graphs) if graphs else None)
         document = result.document
         if out:
             out.write_text(document.model_dump_json(by_alias=True), encoding="utf-8")
@@ -92,12 +104,14 @@ def analyze(
         Path | None,
         typer.Option(help="coverage.py JSON with contexts, or LCOV with test names"),
     ] = None,
+    graphs: Graphs = None,
     output: Annotated[Format, typer.Option("--format", help="Output format")] = Format.TEXT,
 ) -> None:
     """Show what a change can break and which tests cover it."""
     with _errors():
         tests = read_coverage(coverage) if coverage else None
-        result = run_analysis(GitRepo(repo), base, head, coverage=tests)
+        store = GraphStore(graphs) if graphs else None
+        result = run_analysis(GitRepo(repo), base, head, coverage=tests, graphs=store)
         if output is Format.JSON:
             typer.echo(result.model_dump_json(by_alias=True, indent=2))
         else:
@@ -123,3 +137,33 @@ def explain_path(
             typer.echo("No path found.")
             raise typer.Exit(1)
         typer.echo(path_text(reach.path(), target))
+
+
+Folder = Annotated[Path, typer.Argument(help="Where the steps keep their files", file_okay=False)]
+
+
+@action.command("fetch")
+def action_fetch(folder: Folder) -> None:
+    """Fetch what the current event is about. Needs a token and network access."""
+    with _errors():
+        settings = os.environ
+        repository = settings["GITHUB_REPOSITORY"]
+        github = GitHub(
+            repository, settings["GITHUB_TOKEN"], settings["GITHUB_API_URL"],
+            settings["GITHUB_SERVER_URL"],
+        )  # fmt: skip
+        event = steps.read_event(Path(settings["GITHUB_EVENT_PATH"]))
+        target = steps.fetch(settings["GITHUB_EVENT_NAME"], event, repository, github, folder)
+        output = settings.get("GITHUB_OUTPUT")
+        steps.write_target(folder, target, Path(output) if output else None)
+        typer.echo(f"{target.mode} {target.number or ''} {target.reason}".strip())
+
+
+@action.command("run")
+def action_run(folder: Folder) -> None:
+    """Analyse what was fetched. Needs no token and no network access."""
+    with _errors():
+        typer.echo(steps.run(folder))
+
+
+app.add_typer(action, name="action")

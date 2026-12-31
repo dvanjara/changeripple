@@ -9,7 +9,7 @@ Details for each phase are in `docs/phases/`.
 - Phase 0, setup: **Done** on 31 Dec 2026. CI hasn't run yet; it needs approval to push, by Phase 4.
 - Phase 1, indexer and blast radius CLI: **Done** on 31 Dec 2026. `--coverage` moves to Phase 2 and `--format markdown` to Phase 4, as planned there.
 - Phase 2, risk, tests and measurement: **Done** on 31 Dec 2026, with `encode/httpx` as the second repo. The risk score isn't shown to predict damage. Results are in `evaluation/results/phase-2.md`.
-- Phase 3, analysis on GitHub Actions: in progress.
+- Phase 3, analysis on GitHub Actions: **Open**. Built, and rehearsed in a container on 31 Dec 2026. The checks on real GitHub runs need approval to push.
 - Phases 4 to 7: not started. Phases 3 and 4 were redesigned on 31 Dec 2026 to run on GitHub Actions instead of a Docker service.
 
 ## 1. Goal and scope
@@ -75,7 +75,7 @@ ChangeRipple AI runs as GitHub Actions workflows in the repository it analyses. 
 ```
 D:\regression\
   PLAN.md  README.md  CLAUDE.md  .env.example
-  action/           composite actions: index, analyse, explain, publish
+  action/           composite actions (analyse, explain, publish) and their scripts
   examples/         the two workflow files that a user copies
   scripts/dev.py    one command each for setup, format, lint and test
   docs/phases/      one note per finished phase

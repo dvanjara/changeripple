@@ -1,4 +1,4 @@
-"""The full analysis of a change, used by the command line and the service."""
+"""The full analysis of a change, used by the command line and the GitHub action."""
 
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -14,7 +14,6 @@ from changeripple.core.model import (
     ChangeKind,
     Edge,
     EdgeKind,
-    Framework,
     Impacted,
     IndexDocument,
     NodeKind,
@@ -28,18 +27,11 @@ from changeripple.indexers.repository import index_repository, is_code, is_ignor
 from changeripple.risk.confidence import rate_confidence
 from changeripple.risk.features import Features
 from changeripple.risk.score import score_risk
+from changeripple.store.graphs import GraphStore, Snapshot, graph_key
 from changeripple.testselect.coverage import Coverage, tests_covering
 from changeripple.testselect.rank import rank_tests
 from changeripple.vcs.git import GitRepo
 from changeripple.vcs.workcopy import SkipReason, WorkCopy, load_config, work_copy
-
-
-@dataclass(frozen=True)
-class Snapshot:
-    commit: str
-    document: IndexDocument
-    frameworks: tuple[Framework, ...]
-    skipped: dict[str, SkipReason]
 
 
 def snapshot(repo: GitRepo, commit: str, config: RepoConfig, block_list: BlockList) -> Snapshot:
@@ -56,10 +48,51 @@ def _considered(copy: WorkCopy, config: RepoConfig) -> list[str]:
     return [f for f in copy.files if not is_ignored(f, config)]
 
 
-def index_commit(repo: GitRepo, ref: str) -> Snapshot:
-    commit = repo.commit(ref)
-    config = load_config(repo, commit)
-    return snapshot(repo, commit, config, BlockList(config.sensitive_paths))
+@dataclass(frozen=True)
+class _Rules:
+    """The two commits to compare, and what may be read from them."""
+
+    base: str
+    head: str
+    config: RepoConfig
+    block_list: BlockList
+    renamed: dict[str, str]
+    exact: frozenset[str]
+
+
+def _rules(repo: GitRepo, base_ref: str, head_ref: str) -> _Rules:
+    head = repo.commit(head_ref)
+    base = repo.merge_base(base_ref, head)
+    # Settings come from the base branch, so a pull request can't weaken its own rules.
+    config = load_config(repo, repo.commit(base_ref))
+    exact, renamed = _renamed_secrets(repo, base, head, config)
+    return _Rules(
+        base, head, config, BlockList(config.sensitive_paths, exact), renamed, frozenset(exact)
+    )
+
+
+def _base_key(repo: GitRepo, rules: _Rules) -> str:
+    present = {e.path for e in repo.tree(rules.base)}
+    return graph_key(rules.base, rules.config, rules.exact & present)
+
+
+def find_graph_key(repo: GitRepo, base_ref: str, head_ref: str) -> str:
+    """The key under which the graph of the merge base is saved."""
+    return _base_key(repo, _rules(repo, base_ref, head_ref))
+
+
+def _base_snapshot(repo: GitRepo, rules: _Rules, graphs: GraphStore | None) -> Snapshot:
+    key = _base_key(repo, rules) if graphs else ""
+    found = graphs.load(key) if graphs else None
+    if found is None:
+        found = snapshot(repo, rules.base, rules.config, rules.block_list)
+        if graphs:
+            graphs.save(key, found)
+    return found
+
+
+def index_commit(repo: GitRepo, ref: str, graphs: GraphStore | None = None) -> Snapshot:
+    return _base_snapshot(repo, _rules(repo, ref, ref), graphs)
 
 
 def analyze(
@@ -68,12 +101,10 @@ def analyze(
     head_ref: str,
     limits: Limits | None = None,
     coverage: Coverage | None = None,
+    graphs: GraphStore | None = None,
 ) -> Analysis:
-    head = repo.commit(head_ref)
-    base = repo.merge_base(base_ref, head)
-    # Settings come from the base branch, so a pull request can't weaken its own rules.
-    config = load_config(repo, repo.commit(base_ref))
-    block_list, renamed = _with_renamed_secrets(repo, base, head, config)
+    rules = _rules(repo, base_ref, head_ref)
+    base, head, config, block_list = rules.base, rules.head, rules.config, rules.block_list
 
     old_files = {e.path: (e.blob, e.mode) for e in repo.tree(base)}
     new_files = {e.path: (e.blob, e.mode) for e in repo.tree(head)}
@@ -93,7 +124,7 @@ def analyze(
             sensitive=sensitive,
         )
 
-    before = snapshot(repo, base, config, block_list)
+    before = _base_snapshot(repo, rules, graphs)
     after = snapshot(repo, head, config, block_list)
     skipped = {**before.skipped, **after.skipped}
     not_assessed = tuple(
@@ -101,7 +132,7 @@ def analyze(
         for p in readable
         if not is_code(p) or is_ignored(p, config) or p in skipped
     )
-    changes = detect_changes(before.document, after.document, renamed)
+    changes = detect_changes(before.document, after.document, rules.renamed)
     if len(not_assessed) + len(sensitive) == len(changed):
         status = AnalysisStatus.NOT_ASSESSED
     else:
@@ -183,10 +214,10 @@ def assess(
     )
 
 
-def _with_renamed_secrets(
+def _renamed_secrets(
     repo: GitRepo, base: str, head: str, config: RepoConfig
-) -> tuple[BlockList, dict[str, str]]:
-    """Block both names of a renamed file when either is sensitive, and any exact copy."""
+) -> tuple[set[str], dict[str, str]]:
+    """Both names of a renamed file when either is sensitive, and every exact copy."""
     names = BlockList(config.sensitive_paths)
     renamed = repo.renames(base, head)
     exact = {
@@ -195,7 +226,7 @@ def _with_renamed_secrets(
     entries = [*repo.tree(base), *repo.tree(head)]
     secret_blobs = {e.blob for e in entries if e.size > 0 and names.blocks(e.path)}
     exact |= {e.path for e in entries if e.blob in secret_blobs}
-    return BlockList(config.sensitive_paths, exact), renamed
+    return exact, renamed
 
 
 def _why_not(path: str, config: RepoConfig, skipped: dict[str, SkipReason]) -> str:

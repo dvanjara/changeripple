@@ -9,6 +9,7 @@ Predicts the regression risk of a GitHub pull request before merge. `PLAN.md` is
 - `uv run --project backend changeripple analyze REPO --base main --head BRANCH` analyses a change; `index` and `explain-path` help with debugging
 - `uv run --project backend python evaluation/check_demo.py D:/changeripple-demo/full-stack-fastapi-template` checks real changes on the demo repo
 - `evaluation/results/phase-2.md` has the measured results and how to repeat them. Tune only on the `tune` set, never on `report`
+- `evaluation/action/rehearse.sh /mnt/d/regression /mnt/d/changeripple-demo/full-stack-fastapi-template`, inside WSL, rehearses the GitHub action in a container
 - One Python test: `uv run --project backend pytest backend/tests/test_cli.py -k name`
 - One TypeScript test: `npx vitest run tests/document.test.ts` in `indexer-ts/`
 
@@ -16,7 +17,7 @@ Predicts the regression risk of a GitHub pull request before merge. `PLAN.md` is
 
 - Build phases in order. Close each one with the `finish-phase` skill; notes go in `docs/phases/`.
 - Scores, graph and test ranking are deterministic. The LLM never changes them.
-- Never run code, installs or config from an analysed repository inside the service, and never open its sensitive files.
+- Never run code, installs or config from an analysed repository in the product, and never open its sensitive files.
 - Add packages with `uv add` or `npm install --save-exact`, and commit the lock files.
 - Keep `typescript` at 6.0.x. Version 7 doesn't expose the compiler API we use.
 - All text taken from analysed code goes through `core/masking.py`; all repo files are read from a `work_copy`.

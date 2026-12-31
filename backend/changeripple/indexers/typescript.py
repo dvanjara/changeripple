@@ -16,7 +16,7 @@ from changeripple.core.model import RawIndex
 CODE_FILE = re.compile(r"\.(?:[cm]?[jt]s|[jt]sx)$")
 _HELPER = Path(__file__).resolve().parents[3] / "indexer-ts" / "src" / "main.ts"
 _TIMEOUT_SECONDS = 600
-# The helper needs no secrets, so it gets none of the service's settings.
+# The helper needs no secrets, so it gets none of our settings.
 _ENVIRONMENT = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR")
 
 
