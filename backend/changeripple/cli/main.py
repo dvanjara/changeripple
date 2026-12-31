@@ -16,6 +16,7 @@ from changeripple.cli.text import analysis_text, path_text
 from changeripple.core.config import ConfigError
 from changeripple.graph.traverse import Graph
 from changeripple.indexers.typescript import IndexerError
+from changeripple.testselect.coverage import CoverageError, read_coverage
 from changeripple.vcs.git import GitError, GitRepo
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False)
@@ -33,7 +34,7 @@ def _errors() -> Iterator[None]:
     """Show known errors plainly. Others name only their type, as details may quote code."""
     try:
         yield
-    except (GitError, ConfigError, IndexerError) as error:
+    except (GitError, ConfigError, IndexerError, CoverageError) as error:
         typer.echo(f"Error: {error}", err=True)
         raise typer.Exit(1) from None
     except typer.Exit:
@@ -87,11 +88,16 @@ def analyze(
     repo: Repo,
     base: Annotated[str, typer.Option(help="The branch the change will be merged into")],
     head: Annotated[str, typer.Option(help="The branch or commit with the change")] = "HEAD",
+    coverage: Annotated[
+        Path | None,
+        typer.Option(help="coverage.py JSON with contexts, or LCOV with test names"),
+    ] = None,
     output: Annotated[Format, typer.Option("--format", help="Output format")] = Format.TEXT,
 ) -> None:
     """Show what a change can break and which tests cover it."""
     with _errors():
-        result = run_analysis(GitRepo(repo), base, head)
+        tests = read_coverage(coverage) if coverage else None
+        result = run_analysis(GitRepo(repo), base, head, coverage=tests)
         if output is Format.JSON:
             typer.echo(result.model_dump_json(by_alias=True, indent=2))
         else:

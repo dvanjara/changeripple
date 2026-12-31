@@ -7,19 +7,29 @@ from changeripple.changes.detect import detect_changes
 from changeripple.core.blocklist import BlockList
 from changeripple.core.config import RepoConfig
 from changeripple.core.model import (
+    CONFIDENCE,
     Analysis,
     AnalysisStatus,
     Change,
     ChangeKind,
+    Edge,
+    EdgeKind,
     Framework,
     Impacted,
     IndexDocument,
     NodeKind,
     SkippedFile,
+    node_id,
 )
 from changeripple.graph.traverse import Graph, Limits, Reach
+from changeripple.history.mine import History, mine_history
 from changeripple.indexers.frameworks import detect_frameworks
 from changeripple.indexers.repository import index_repository, is_code, is_ignored
+from changeripple.risk.confidence import rate_confidence
+from changeripple.risk.features import Features
+from changeripple.risk.score import score_risk
+from changeripple.testselect.coverage import Coverage, tests_covering
+from changeripple.testselect.rank import rank_tests
 from changeripple.vcs.git import GitRepo
 from changeripple.vcs.workcopy import SkipReason, WorkCopy, load_config, work_copy
 
@@ -52,7 +62,13 @@ def index_commit(repo: GitRepo, ref: str) -> Snapshot:
     return snapshot(repo, commit, config, BlockList(config.sensitive_paths))
 
 
-def analyze(repo: GitRepo, base_ref: str, head_ref: str, limits: Limits | None = None) -> Analysis:
+def analyze(
+    repo: GitRepo,
+    base_ref: str,
+    head_ref: str,
+    limits: Limits | None = None,
+    coverage: Coverage | None = None,
+) -> Analysis:
     head = repo.commit(head_ref)
     base = repo.merge_base(base_ref, head)
     # Settings come from the base branch, so a pull request can't weaken its own rules.
@@ -86,28 +102,84 @@ def analyze(repo: GitRepo, base_ref: str, head_ref: str, limits: Limits | None =
         if not is_code(p) or is_ignored(p, config) or p in skipped
     )
     changes = detect_changes(before.document, after.document, renamed)
-    impacted, cut_off = _impact(before.document, after.document, changes, limits)
     if len(not_assessed) + len(sensitive) == len(changed):
         status = AnalysisStatus.NOT_ASSESSED
     else:
         status = AnalysisStatus.ASSESSED if changes else AnalysisStatus.NO_IMPACT
 
-    touched = {*changed, *(i.file for i in impacted)}
+    code = [p for p in readable if is_code(p) and not is_ignored(p, config)]
+    result = assess(
+        before.document,
+        after.document,
+        changes,
+        config,
+        mine_history(repo, base, code),
+        limits,
+        coverage,
+    )
+    touched = {*changed, *(i.file for i in result.impacted)}
     frameworks = {(f.name, f.folder): f for f in (*before.frameworks, *after.frameworks)}
+    relevant = tuple(
+        f for _, f in sorted(frameworks.items()) if any(_inside(p, f.folder) for p in touched)
+    )
+    unresolved = tuple(u for u in after.document.unresolved if u.file in touched)
+    return result.model_copy(
+        update={
+            "status": status,
+            "base": base,
+            "head": head,
+            "not_assessed": not_assessed,
+            "sensitive": sensitive,
+            "frameworks": relevant,
+            "unresolved": unresolved,
+            "stats": after.document.stats,
+            "risk": None if status is AnalysisStatus.NOT_ASSESSED else result.risk,
+            "confidence": rate_confidence(
+                changed, not_assessed, sensitive, relevant, unresolved, result.impacted
+            ),
+        }
+    )
+
+
+def assess(
+    before: IndexDocument,
+    after: IndexDocument,
+    changes: tuple[Change, ...],
+    config: RepoConfig,
+    history: History,
+    limits: Limits | None = None,
+    coverage: Coverage | None = None,
+) -> Analysis:
+    """Everything that follows from two graphs and the changes between them."""
+    old_graph, new_graph = Graph(before), Graph(after)
+    impacted, cut_off = _impact(old_graph, new_graph, changes, history, limits or Limits())
+    scores = [(c.file, 1.0) for c in changes if not c.id.endswith(":test")]
+    scores += [(i.file, i.score) for i in impacted if i.kind not in (NodeKind.TEST, NodeKind.FILE)]
+    features = Features(config, (before, after)).affected(scores)
+    risk, gaps = score_risk(changes, impacted, features, history.files, old_graph, new_graph)
+    covering: set[str] = set()
+    if coverage:
+        # Coverage was recorded before the change, so use the old line numbers.
+        ranges: dict[str, list[tuple[int, int]]] = {}
+        for change in changes:
+            node = old_graph.nodes.get(change.previous_id or change.id)
+            if node and node.kind != NodeKind.MODULE:
+                ranges.setdefault(node.file, []).append((node.start, node.end))
+        tests = [n.id for n in after.nodes if n.kind == NodeKind.TEST]
+        covering = tests_covering(coverage, ranges, tests)
     return Analysis(
-        status=status,
-        base=base,
-        head=head,
+        status=AnalysisStatus.ASSESSED,
+        base="",
+        head="",
         changes=changes,
         impacted=impacted,
         cut_off=cut_off,
-        not_assessed=not_assessed,
-        sensitive=sensitive,
-        frameworks=tuple(
-            f for _, f in sorted(frameworks.items()) if any(_inside(p, f.folder) for p in touched)
-        ),
-        unresolved=tuple(u for u in after.document.unresolved if u.file in touched),
-        stats=after.document.stats,
+        risk=risk,
+        tests=rank_tests(after.nodes, changes, impacted, covering),
+        test_gaps=gaps,
+        features=features,
+        history=history.files,
+        co_changes=history.co_changes,
     )
 
 
@@ -137,13 +209,13 @@ def _inside(path: str, folder: str) -> bool:
 
 
 def _impact(
-    before: IndexDocument,
-    after: IndexDocument,
+    old_graph: Graph,
+    new_graph: Graph,
     changes: tuple[Change, ...],
-    limits: Limits | None,
+    history: History,
+    limits: Limits,
 ) -> tuple[tuple[Impacted, ...], tuple[str, ...]]:
     """Walk the old graph for what was removed or changed, and the new one for the rest."""
-    old_graph, new_graph = Graph(before), Graph(after)
     renamed = {c.previous_id: c.id for c in changes if c.previous_id}
     old = old_graph.impact(
         [c.previous_id or c.id for c in changes if c.kind != ChangeKind.ADDED], limits
@@ -158,15 +230,13 @@ def _impact(
             best[current] = reach
     changed = {c.id for c in changes}
     impacted = []
-    for node_id, reach in best.items():
-        node = new_graph.nodes.get(node_id) or old_graph.nodes[node_id]
-        if node_id in changed and node.kind != NodeKind.TEST:
-            continue
-        if node.kind == NodeKind.FILE:
+    for found, reach in best.items():
+        node = new_graph.nodes.get(found) or old_graph.nodes[found]
+        if (found in changed and node.kind != NodeKind.TEST) or node.kind == NodeKind.FILE:
             continue
         impacted.append(
             Impacted(
-                id=node_id,
+                id=found,
                 kind=node.kind,
                 file=node.file,
                 start=node.start,
@@ -174,8 +244,35 @@ def _impact(
                 path=reach.path(),
             )
         )
+    impacted += _changed_together(new_graph, history, limits)
     cut_off = {renamed.get(n, n) for n in old.cut_off} | new.cut_off
     return (
         tuple(sorted(impacted, key=lambda i: (-i.score, i.id))),
         tuple(sorted(cut_off - best.keys())),
     )
+
+
+def _changed_together(graph: Graph, history: History, limits: Limits) -> list[Impacted]:
+    """Files that usually change with a changed one. This is a hint, so it goes one hop only."""
+    found: dict[str, Impacted] = {}
+    confidence = CONFIDENCE[EdgeKind.CO_CHANGES]
+    for pair in history.co_changes:
+        source = node_id(pair.file, "", NodeKind.FILE)
+        if source in graph.nodes and source not in found:
+            edge = Edge(
+                source=source,
+                target=node_id(pair.changed_file, "", NodeKind.FILE),
+                kind=EdgeKind.CO_CHANGES,
+                file=pair.file,
+                line=1,
+                confidence=confidence,
+            )
+            found[source] = Impacted(
+                id=source,
+                kind=NodeKind.FILE,
+                file=pair.file,
+                start=1,
+                score=round(confidence * limits.hop_factor, 4),
+                path=(edge,),
+            )
+    return list(found.values())

@@ -4,7 +4,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from changeripple.core.model import Edge, EdgeKind, IndexDocument
+from changeripple.core.model import Edge, EdgeKind, IndexDocument, NodeKind
 
 
 @dataclass(frozen=True)
@@ -47,8 +47,27 @@ class Graph:
     def __init__(self, document: IndexDocument) -> None:
         self.nodes = {n.id: n for n in document.nodes}
         self._dependents: defaultdict[str, list[Edge]] = defaultdict(list)
+        self._dependencies: defaultdict[str, list[Edge]] = defaultdict(list)
         for edge in sorted(document.edges, key=lambda e: (e.source, e.target)):
             self._dependents[edge.target].append(edge)
+            self._dependencies[edge.source].append(edge)
+
+    def dependents(self, node: str) -> list[Edge]:
+        return self._dependents[node]
+
+    def dependencies(self, node: str) -> list[Edge]:
+        return self._dependencies[node]
+
+    def reached_by_tests(self) -> set[str]:
+        """Everything a test depends on, directly or not."""
+        queue = [n.id for n in self.nodes.values() if n.kind == NodeKind.TEST]
+        seen = set(queue)
+        while queue:
+            for edge in self._dependencies[queue.pop()]:
+                if edge.kind != EdgeKind.CO_CHANGES and edge.target not in seen:
+                    seen.add(edge.target)
+                    queue.append(edge.target)
+        return seen
 
     def impact(self, changed: Iterable[str], limits: Limits | None = None) -> Impact:
         """Best path per node. Working one hop at a time keeps the hop limit exact."""

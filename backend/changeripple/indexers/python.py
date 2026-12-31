@@ -5,6 +5,7 @@ import sys
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path, PurePosixPath
 
 from tree_sitter import Node as Syntax
@@ -73,6 +74,8 @@ class Symbol:
     node: Syntax
     members: dict[str, Symbol] = field(default_factory=dict)
     value: Syntax | None = None
+    # The setter and deleter of a property: using the attribute may call any of them.
+    companions: list[Symbol] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -272,8 +275,15 @@ class _Indexer:
         )
         self.symbols[symbol.id] = symbol
         self.places[module.file, line(definition(node))] = symbol
-        # Later definitions win, as they do in Python.
-        (parent.members if parent else module.symbols)[name] = symbol
+        names = [dotted(d) for d in decorators(node)]
+        getter = parent.members.get(name) if parent else None
+        if getter and any(n[:1] == [name] and n[-1] in ("setter", "deleter") for n in names):
+            getter.companions.append(symbol)
+        elif parent is None and name in module.imports and _is_fallback(node):
+            pass  # `except ImportError: def main()` stands in for the import above it
+        else:
+            # Later definitions win, as they do in Python.
+            (parent.members if parent else module.symbols)[name] = symbol
         return symbol
 
     def _declare_function(self, module: Module, node: Syntax, parent: Symbol | None) -> None:
@@ -327,6 +337,10 @@ class _Indexer:
         for member in members:
             if member.id in functions:
                 self._declare_function(module, member, symbol)
+        # Python itself calls `__iter__`, `__eq__` and the like, wherever the class is used.
+        for special, method in symbol.members.items():
+            if special.startswith("__") and special.endswith("__") and special != "__init__":
+                self._edge(symbol.id, method.id, EdgeKind.MAY_CALL, definition(method.node))
         _, keywords = arguments_of_class(inner)
         if text(keywords.get("table")) == "True" or "__tablename__" in _assigned(members):
             name = literal(_assigned(members).get("__tablename__")) or symbol.name.lower()
@@ -745,13 +759,108 @@ class _Indexer:
             return
         elif found.external or node.type == "identifier":
             self.external += called
+        elif (typed := self._typed_member(module, node, owner)) is not None:
+            if typed.symbol:
+                self._connect(ids, typed, EdgeKind.CALLS if called else EdgeKind.REFERENCES, node)
+                self.resolved += called
+            else:
+                self.external += called
         else:
             self._ask(module, node, ids, called)
+
+    def _typed_member(self, module: Module, node: Syntax, owner: Symbol | None) -> Found | None:
+        """Resolve `client.get` where the code shows the type of `client`. None if it doesn't."""
+        target = node.child_by_field_name("object")
+        name = text(node.child_by_field_name("attribute"))
+        if owner is None or target is None or name not in self.methods:
+            return None
+        kind = self._class_of(module, target, owner)
+        if kind is None:
+            return None
+        if member := self._class_member(kind, name):
+            return Found(symbol=member)
+        # A base class from a library may define it.
+        return None
+
+    def _class_of(
+        self, module: Module, node: Syntax, owner: Symbol, depth: int = 0
+    ) -> Symbol | None:
+        """The class of an expression, if the code states it plainly."""
+        if depth > 5:
+            return None
+        if node.type in ("await", "parenthesized_expression"):
+            return self._class_of(module, node.named_children[0], owner, depth + 1)
+        if node.type == "call":
+            function = node.child_by_field_name("function")
+            parts = dotted(function)
+            called = self._path(module, parts, owner).symbol if parts else None
+            if parts and parts[0] in _local_names(definition(owner.node)):
+                called = None
+            if called is None and function is not None and function.type == "attribute":
+                holder = function.child_by_field_name("object")
+                kind = self._class_of(module, holder, owner, depth + 1) if holder else None
+                name = text(function.child_by_field_name("attribute"))
+                called = self._class_member(kind, name) if kind else None
+            if called is None or called.kind == NodeKind.CLASS:
+                return called
+            result = definition(called.node).child_by_field_name("return_type")
+            return self._annotated(called.module, result)
+        parts = dotted(node)
+        if len(parts) == 2 and parts[0] == "self" and "." in owner.name:
+            return self._attribute_class(owner, parts[1], depth)
+        if node.type != "identifier" or definition(owner.node).type != FUNCTION:
+            return None
+        function = definition(owner.node)
+        name = text(node)
+        for parameter, item in _parameter_nodes(function):
+            if parameter == name:
+                if name in _assigned_names(function):
+                    return None
+                return self._annotated(module, item.child_by_field_name("type"))
+        found: Symbol | None = None
+        for value in _values_of(function, name):
+            kind = self._class_of(module, value, owner, depth + 1) if value else None
+            # Two different types, or one unknown: leave it to Jedi.
+            if kind is None or (found and found is not kind):
+                return None
+            found = kind
+        return found
+
+    def _attribute_class(self, owner: Symbol, name: str, depth: int) -> Symbol | None:
+        """The class of `self.name`, from what the methods of the class assign to it."""
+        parent = owner.module.symbols.get(owner.name.split(".")[0])
+        found: Symbol | None = None
+        for method in parent.members.values() if parent else ():
+            for node in walk(definition(method.node)):
+                if node.type != "assignment" or dotted(node.child_by_field_name("left")) != [
+                    "self",
+                    name,
+                ]:
+                    continue
+                annotation = node.child_by_field_name("type")
+                value = node.child_by_field_name("right")
+                if annotation:
+                    kind = self._annotated(owner.module, annotation)
+                else:
+                    kind = self._class_of(owner.module, value, method, depth + 1) if value else None
+                if kind is None or (found and found is not kind):
+                    return None
+                found = kind
+        return found
+
+    def _annotated(self, module: Module, node: Syntax | None) -> Symbol | None:
+        if node is None or not node.named_children:
+            return None
+        inner = node.named_children[0]
+        parts = (literal(inner) or "").split(".") if inner.type == "string" else dotted(inner)
+        symbol = self._path(module, parts).symbol if parts and parts[0] else None
+        return symbol if symbol and symbol.kind == NodeKind.CLASS else None
 
     def _connect(self, ids: list[str], found: Found, kind: EdgeKind, node: Syntax) -> None:
         if found.symbol:
             for source in ids:
-                self._edge(source, found.symbol.id, kind, node, found.via)
+                for symbol in (found.symbol, *found.symbol.companions):
+                    self._edge(source, symbol.id, kind, node, found.via)
 
     def _ask(self, module: Module, node: Syntax, ids: list[str], called: bool) -> None:
         """Queue an attribute for type resolution, if this repository defines such a member."""
@@ -759,6 +868,10 @@ class _Indexer:
         label = text(name)
         if name is None or label not in (self.methods if called else self.properties):
             self.external += called
+            return
+        target = node.child_by_field_name("object")
+        if target is not None and target.type in ("string", "concatenated_string"):
+            self.external += called  # such as "".join
             return
         row, column = name.start_point
         before = (module.tree.text or b"").split(b"\n")[row][:column].decode("utf-8", "replace")
@@ -959,9 +1072,9 @@ class _Indexer:
             symbols = [s for place in places if (s := self.places.get(place))]
             first = item.query not in counted
             counted.add(item.query)
+            kind = EdgeKind.CALLS if item.called else EdgeKind.REFERENCES
             for symbol in symbols:
-                kind = EdgeKind.CALLS if item.called else EdgeKind.REFERENCES
-                self._edge(item.owner, symbol.id, kind, item.node)
+                self._connect([item.owner], Found(symbol=symbol), kind, item.node)
             if first and item.called:
                 if symbols:
                     self.resolved += 1
@@ -1039,6 +1152,13 @@ def _assigned(statements: list[Syntax]) -> dict[str, Syntax]:
     return found
 
 
+def _is_fallback(node: Syntax) -> bool:
+    parent = node.parent
+    while parent is not None and parent.type in ("block", "decorated_definition"):
+        parent = parent.parent
+    return parent is not None and parent.type == "except_clause"
+
+
 def _targets(node: Syntax | None) -> list[str]:
     if node is None:
         return []
@@ -1063,6 +1183,7 @@ def _parameters(function: Syntax) -> set[str]:
     return {name for name, _ in _parameter_nodes(function)}
 
 
+@cache
 def _local_names(function: Syntax) -> frozenset[str]:
     """Names a function gives its own meaning: parameters and assigned variables."""
     names = _parameters(function)
@@ -1090,6 +1211,41 @@ def _names_set_anywhere(tree: Syntax) -> set[str]:
         elif node.type in ("as_pattern_target", "named_expression"):
             found |= {text(child) for child in node.named_children}
     return found
+
+
+@cache
+def _values(function: Syntax) -> dict[str, tuple[Syntax | None, ...]]:
+    """What each local variable is set to. None stands for a value that isn't plain."""
+    found: defaultdict[str, list[Syntax | None]] = defaultdict(list)
+    for node in walk(function):
+        if node.type == "assignment":
+            left = node.child_by_field_name("left")
+            for name in _targets(left):
+                plain = left is not None and left.type == "identifier"
+                found[name].append(node.child_by_field_name("right") if plain else None)
+        elif node.type == "as_pattern":
+            item = node.parent
+            value = node.named_children[0]
+            caught = item is not None and item.type == "except_clause"
+            for target in node.children_by_field_name("alias"):
+                for child in target.named_children:
+                    for name in _targets(child):
+                        is_with = item is not None and item.type == "with_item"
+                        found[name].append(value if is_with and not caught else None)
+        elif node.type in ("for_statement", "for_in_clause", "augmented_assignment"):
+            for name in _targets(node.child_by_field_name("left")):
+                found[name].append(None)
+        elif node.type == "named_expression":
+            found[text(node.child_by_field_name("name"))].append(None)
+    return {name: tuple(values) for name, values in found.items()}
+
+
+def _values_of(function: Syntax, name: str) -> tuple[Syntax | None, ...]:
+    return _values(function).get(name, ())
+
+
+def _assigned_names(function: Syntax) -> set[str]:
+    return set(_values(function))
 
 
 def _comprehension_names(node: Syntax) -> frozenset[str]:

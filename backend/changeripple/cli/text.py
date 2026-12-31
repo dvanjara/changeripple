@@ -39,6 +39,19 @@ def analysis_text(result: Analysis) -> str:
 
     if result.status is AnalysisStatus.NOT_ASSESSED:
         lines.append("None of the changed files can be analysed. This doesn't mean low risk.")
+    if result.risk:
+        lines.append(
+            f"Risk: {result.risk.band.value.upper()}, {result.risk.score} of 100 "
+            f"(scoring version {result.risk.scoring_version}; not a probability)"
+        )
+        lines.append(f"Analysis confidence: {result.confidence.level.value}")
+        lines.extend(f"  - {reason}" for reason in result.confidence.reasons)
+        lines.extend(["", "Why"])
+        for factor in result.risk.factors:
+            lines.append(
+                f"  {factor.name:<12} {factor.points:>5.1f} of {factor.max_points}  "
+                f"{'; '.join(factor.evidence)}"
+            )
     section("Sensitive file changed, not read", _rows(result.sensitive))
     section("Not assessed", _rows([f"{s.path} ({s.reason})" for s in result.not_assessed]))
     section(
@@ -49,14 +62,37 @@ def analysis_text(result: Analysis) -> str:
         f"Changed ({len(result.changes)})",
         _rows([f"{c.kind}: {c.id}  ({c.file}:{c.start})" for c in result.changes]),
     )
-    tests = [i for i in result.impacted if i.kind == NodeKind.TEST]
+    section(
+        "Affected features",
+        _rows(
+            [
+                f"{f.name}: {f.nodes} symbols{' (critical)' if f.critical else ''}"
+                for f in result.features
+            ]
+        ),
+    )
+    section(
+        f"Tests to run, strongest first ({len(result.tests)})",
+        _rows([f"{t.score:.2f}  {t.id}  ({t.reason})" for t in result.tests]),
+    )
     pages = [i for i in result.impacted if i.kind in (NodeKind.ROUTE, NodeKind.PAGE)]
     code = [
-        i for i in result.impacted if i.kind not in (NodeKind.TEST, NodeKind.ROUTE, NodeKind.PAGE)
+        i
+        for i in result.impacted
+        if i.kind not in (NodeKind.TEST, NodeKind.FILE, NodeKind.ROUTE, NodeKind.PAGE)
     ]
     section(f"Routes and pages reached ({len(pages)})", _impacted(pages))
-    section(f"Tests that reach the change ({len(tests)})", _impacted(tests))
     section(f"Other code reached ({len(code)})", _impacted(code))
+    section(f"Affected code without a test ({len(result.test_gaps)})", _rows(result.test_gaps))
+    section(
+        "Files that usually change together with these",
+        _rows(
+            [
+                f"{c.file} ({c.shared} of {c.commits} commits to {c.changed_file})"
+                for c in result.co_changes
+            ]
+        ),
+    )
     section(
         "Unresolved references in these files",
         _rows([f"{u.file}:{u.line}  {u.reason}: {u.text}" for u in result.unresolved]),

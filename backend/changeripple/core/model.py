@@ -165,6 +165,75 @@ class Impacted(_Model):
     path: tuple[Edge, ...]
 
 
+class FileHistory(_Model):
+    """How often a file changed in the year before the merge base."""
+
+    file: str
+    commits: int
+    fixes: int
+
+
+class CoChange(_Model):
+    """A file that usually changes together with a changed one."""
+
+    file: str
+    changed_file: str
+    shared: int
+    commits: int
+
+
+class FeatureImpact(_Model):
+    name: str
+    score: float
+    nodes: int
+    critical: bool = False
+
+
+class RankReason(StrEnum):
+    CHANGED = "test file changed"
+    COVERAGE = "coverage includes the change"
+    GRAPH = "depends on the change"
+
+
+class RecommendedTest(_Model):
+    id: str
+    file: str
+    start: int
+    reason: RankReason
+    score: float
+    path: tuple[Edge, ...] = ()
+
+
+class Level(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+class RiskFactor(_Model):
+    name: str
+    value: float = Field(ge=0, le=1)
+    points: float
+    max_points: int
+    evidence: tuple[str, ...]
+
+
+class Risk(_Model):
+    """A rule-based score. It is not a probability."""
+
+    scoring_version: str
+    score: int = Field(ge=0, le=100)
+    band: Level
+    factors: tuple[RiskFactor, ...]
+
+
+class Confidence(_Model):
+    """How complete the analysis is, whatever the risk."""
+
+    level: Level
+    reasons: tuple[str, ...] = ()
+
+
 class SkippedFile(_Model):
     path: str
     reason: str
@@ -183,6 +252,14 @@ class Analysis(_Model):
     head: str
     changes: tuple[Change, ...] = ()
     impacted: tuple[Impacted, ...] = ()
+    # None when nothing could be assessed, which is not the same as low risk
+    risk: Risk | None = None
+    confidence: Confidence = Confidence(level=Level.LOW)
+    tests: tuple[RecommendedTest, ...] = ()
+    test_gaps: tuple[str, ...] = ()
+    features: tuple[FeatureImpact, ...] = ()
+    history: tuple[FileHistory, ...] = ()
+    co_changes: tuple[CoChange, ...] = ()
     # Dependents beyond the traversal limits
     cut_off: tuple[str, ...] = ()
     not_assessed: tuple[SkippedFile, ...] = ()

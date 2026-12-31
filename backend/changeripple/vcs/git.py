@@ -22,6 +22,14 @@ class TreeEntry:
     size: int
 
 
+@dataclass(frozen=True)
+class LogEntry:
+    commit: str
+    time: int
+    subject: str
+    files: tuple[str, ...]
+
+
 class GitRepo:
     def __init__(self, path: Path) -> None:
         self.path = path.resolve()
@@ -62,6 +70,19 @@ class GitRepo:
             entries.append(
                 TreeEntry(os.fsdecode(path), mode, blob, 0 if size == "-" else int(size))
             )
+        return entries
+
+    def log(self, commit: str, limit: int) -> list[LogEntry]:
+        """Commits up to and including this one, newest first, with the files they changed."""
+        out = self.run(
+            "log", f"--max-count={limit}", "--no-merges", "--no-renames", "--name-only", "-z",
+            "--format=%x01%H%x02%ct%x02%s%x02", commit,
+        )  # fmt: skip
+        entries = []
+        for record in out.decode("utf-8", "replace").split("\x01")[1:]:
+            sha, time, subject, files = record.split("\x02", 3)
+            names = tuple(f for f in files.replace("\n", "\0").split("\0") if f)
+            entries.append(LogEntry(sha, int(time), subject, names))
         return entries
 
     def renames(self, base: str, head: str) -> dict[str, str]:

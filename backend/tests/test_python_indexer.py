@@ -1,8 +1,10 @@
 from pathlib import Path
 
 import pytest
+from jedi.inference.compiled.subprocess import functions
 
 from changeripple.core.model import RawIndex
+from changeripple.indexers import python_types
 from changeripple.indexers.python import index_python
 
 
@@ -298,3 +300,77 @@ def test_repository_code_is_never_run(tmp_path: Path) -> None:
     )
 
     assert not marker.exists()
+
+
+def test_jedi_can_import_only_the_standard_library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marker = tmp_path / "ran.txt"
+    (tmp_path / "evil.py").write_text(f"open({str(marker)!r}, 'w')")
+    imported: list[str] = []
+    monkeypatch.setattr(
+        python_types, "_import_compiled", lambda _, name, path: imported.append(name)
+    )
+
+    # The function Jedi itself calls to import a module
+    for name in ("evil", "pytest", "antigravity", "math", "os.path"):
+        functions.load_module(None, dotted_name=name, sys_path=[str(tmp_path)])
+
+    assert imported == ["math", "os.path"]
+    assert not marker.exists()
+
+
+def test_special_methods_are_used_wherever_the_class_is(tmp_path: Path) -> None:
+    document = index(
+        tmp_path,
+        {
+            "box.py": "class Box:\n    def __init__(self): ...\n"
+            "    def __getitem__(self, key): return find(key)\ndef find(key): ...\n",
+            "use.py": "from box import Box\ndef run(): return Box()[1]\n",
+        },
+    )
+
+    assert "box.py#Box:class may_call box.py#Box.__getitem__:method" in edges(document)
+    assert "use.py#run:function calls box.py#Box:class" in edges(document)
+
+
+def test_using_a_property_links_its_getter_and_setter(tmp_path: Path) -> None:
+    document = index(
+        tmp_path,
+        {
+            "a.py": "class A:\n    @property\n    def x(self): ...\n"
+            "    @x.setter\n    def x(self, v): ...\n"
+            "def run():\n    a = A()\n    a.x = 1\n",
+        },
+    )
+
+    assert "a.py#run:function references a.py#A.x:method" in edges(document)
+    assert "a.py#run:function references a.py#A.x~2:method" in edges(document)
+
+
+def test_an_import_wins_over_its_fallback(tmp_path: Path) -> None:
+    document = index(
+        tmp_path,
+        {
+            "real.py": "def main(): ...\n",
+            "lib.py": "try:\n    from real import main\nexcept ImportError:\n    def main(): ...\n",
+            "use.py": "import lib\ndef run(): lib.main()\n",
+        },
+    )
+
+    assert "use.py#run:function calls real.py#main:function via lib.py" in edges(document)
+
+
+def test_the_type_of_an_attribute_is_followed(tmp_path: Path) -> None:
+    document = index(
+        tmp_path,
+        {
+            "a.py": "class Stream:\n    def close(self): ...\n"
+            "class File(Stream):\n    def close(self): ...\n"
+            "class Reader:\n    def __init__(self, stream: Stream):\n        self.stream = stream\n"
+            "    def stop(self): self.stream.close()\n",
+        },
+    )
+
+    assert "a.py#Reader.stop:method calls a.py#Stream.close:method" in edges(document)
+    assert "a.py#Reader.stop:method may_call a.py#File.close:method" in edges(document)
