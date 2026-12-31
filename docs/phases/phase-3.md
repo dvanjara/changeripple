@@ -1,6 +1,6 @@
 # Phase 3: analysis on GitHub Actions
 
-**Status:** open. Everything is proven on GitHub except a pull request from a fork
+**Status:** done
 **Date:** 31 Dec 2026
 
 ## What was built
@@ -21,12 +21,12 @@
 
 ## Acceptance checks
 
-Local, all passed: `scripts/dev.py check` (161 Python and 33 TypeScript tests) and `evaluation/action/rehearse.sh`.
+All passed. Locally: `scripts/dev.py check` (161 Python and 33 TypeScript tests) and `evaluation/action/rehearse.sh`.
 
 | Check | Local proof | On GitHub |
 |---|---|---|
 | A branch PR produces a result artifact | Unit tests | Passed: PR 2 of the test repo |
-| A fork PR produces a result artifact | `test_a_fork_pull_request_gives_the_same_result_as_the_command_line` | **Open** |
+| A fork PR produces a result artifact | `test_a_fork_pull_request_gives_the_same_result_as_the_command_line` | Passed: PR 3, with a read-only token and the same result as the command line |
 | CLI and action agree, with and without a saved graph | Rehearsal, on a demo repo change | Passed with a saved graph: the results of PRs 1 and 2 equal the command line's on Windows |
 | A PR that edits the trigger can't change the result | None | Passed: PR 1 edits the trigger and asks for all rights. Its result is right, and lists the trigger as not assessed |
 | No network, secrets or write access while analysing | Rehearsal, for network, variables and `sudo` | Passed: the step stops if the network is reachable, and the token only had read rights |
@@ -36,11 +36,15 @@ Workflow files pass `actionlint`. The one `zizmor` finding, the `workflow_run` t
 
 ## Known gaps
 
+- The run without a saved graph was proven only in the rehearsal; every pull request on GitHub found one.
+- GitHub didn't hold the fork's run for approval, because its author owns the test repo. A stranger's first pull request may be held.
 - If one branch has open pull requests to two base branches, only the oldest is analysed.
 - A pull request to a branch other than the default one reuses a graph only if its merge base was once pushed to the default branch.
 
 On GitHub, CI passes, and a push to `dvanjara/changeripple-test` built the graph without network access.
 
-## Needed to close
+## Needed for Phase 4
 
-- A pull request to `dvanjara/changeripple-test` from a fork under another account or organisation.
+- The publish job reads `result.json` with `read_result`, and must cope with a missing file.
+- Pull requests 1 to 3 in the test repo stay open, to try the comment and check on.
+- The test repo pins the action to a commit. Update the pin after each change to the action.
