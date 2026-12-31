@@ -1,10 +1,12 @@
 """The comment and check for a pull request. The same analysis always gives the same text."""
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from itertools import chain, islice
 
 from changeripple.core.model import Analysis, AnalysisStatus, HiddenCharacter, Level
-from changeripple.report.markdown import code, evidence, table
+from changeripple.llm.schema import Facts, Outcome, Problem
+from changeripple.report.markdown import code, evidence, prose, table
 from changeripple.vcs.provider import MARKER, Check
 
 # GitHub allows 65,536 characters in a comment and 65,535 in each part of a check.
@@ -18,14 +20,21 @@ _TOP_REASONS = 3
 @dataclass(frozen=True)
 class _Section:
     title: str
-    rows: Sequence[Sequence[str]]
+    count: int
+    rows: Iterator[Sequence[str]]  # built only as far as they are shown
     header: Sequence[str] = ()  # a table if given, otherwise a list
     is_open: bool = True
 
 
-def comment(result: Analysis, in_text: Sequence[HiddenCharacter] = ()) -> str:
+def comment(
+    result: Analysis,
+    in_text: Sequence[HiddenCharacter] = (),
+    outcome: Outcome | None = None,
+    facts: Facts | None = None,
+) -> str:
     """`in_text` holds hidden characters from the pull request's own title and description."""
     lines = [MARKER, f"## ChangeRipple: {_headline(result)}", "", *_introduction(result)]
+    lines += _explanation(outcome, facts)
     for section in _sections(result, in_text):
         lines += _render(section, _COMMENT_ROWS, "the ChangeRipple check lists them")
     lines += ["", _footer(result)]
@@ -97,6 +106,37 @@ def _introduction(result: Analysis) -> list[str]:
     return lines
 
 
+def _explanation(outcome: Outcome | None, facts: Facts | None) -> list[str]:
+    """Kept apart from the measured facts, and never part of the check."""
+    if outcome is None or outcome.status == "off":
+        return []
+    if outcome.explanation is None or facts is None:
+        reason = outcome.problem.value if outcome.problem else Problem.MISSING.value
+        return ["", f"*No AI explanation: {reason}. The results here don't depend on it.*"]
+    answer = outcome.explanation
+
+    def about(ids: Sequence[str]) -> str:
+        return ", ".join(code(facts.nodes[i].name) for i in dict.fromkeys(ids))
+
+    lines = ["", "### AI explanation", "", "> AI-generated, please verify."]
+    if facts.trimmed:
+        lines.append("> The AI saw only part of this change, because it is large.")
+    lines += ["", f"**Summary:** {prose(answer.summary)}"]
+    if answer.failure_scenarios:
+        lines += ["", "**What could go wrong:**"]
+        lines += [
+            f"- Possible: {prose(s.description)} <sub>About {about(s.node_ids)}</sub>"
+            for s in answer.failure_scenarios
+        ]
+    if answer.suggested_tests:
+        lines += ["", "**Tests to consider adding:**"]
+        lines += [
+            f"- **Test:** {prose(t.title)}. {prose(t.reason)} <sub>About {about(t.node_ids)}</sub>"
+            for t in answer.suggested_tests
+        ]
+    return [*lines, "", "<sub>Was this explanation useful? React with 👍 or 👎.</sub>"]
+
+
 def _place(found: HiddenCharacter) -> str:
     return f"line {found.line}" if found.line else "file name"
 
@@ -106,72 +146,83 @@ def _name(node_id: str) -> str:
 
 
 def _sections(result: Analysis, in_text: Sequence[HiddenCharacter]) -> list[_Section]:
-    found = [
-        *([h.code_point, f"pull request {h.file}, line {h.line}"] for h in in_text),
-        *([h.code_point, f"{code(h.file)}, {_place(h)}"] for h in result.hidden),
-    ]
+    affected = [i for i in result.impacted if i.kind != "test"]
     return [
-        _Section("⚠️ Sensitive files changed, not read", [[code(p)] for p in result.sensitive]),
+        _Section(
+            "⚠️ Sensitive files changed, not read",
+            len(result.sensitive),
+            ([code(p)] for p in result.sensitive),
+        ),
         _Section(
             "⚠️ Hidden characters, which can disguise what code does",
-            found,
+            len(in_text) + len(result.hidden),
+            chain(
+                ([h.code_point, f"pull request {h.file}, line {h.line}"] for h in in_text),
+                ([h.code_point, f"{code(h.file)}, {_place(h)}"] for h in result.hidden),
+            ),
             ("Character", "Where"),
         ),
         _Section(
             "⚠️ Files not assessed",
-            [[f"{code(s.path)}: {s.reason}"] for s in result.not_assessed],
+            len(result.not_assessed),
+            ([f"{code(s.path)}: {s.reason}"] for s in result.not_assessed),
         ),
         _Section(
             "⚠️ Frameworks not analysed",
-            [
+            len(result.frameworks),
+            (
                 [f"{code(f.name)}, from {code(f.evidence)}. Results may miss {f.missing}."]
                 for f in result.frameworks
-            ],
+            ),
         ),
         _Section(
             "Tests to run, strongest first",
-            [[_name(t.id), t.reason.value, f"{t.score:.2f}"] for t in result.tests],
+            len(result.tests),
+            ([_name(t.id), t.reason.value, f"{t.score:.2f}"] for t in result.tests),
             ("Test", "Why", "Strength"),
         ),
         _Section(
             "Affected features",
-            [
+            len(result.features),
+            (
                 [code(f.name) + (" (critical)" if f.critical else ""), str(f.nodes)]
                 for f in result.features
-            ],
+            ),
             ("Feature", "Symbols"),
         ),
-        _Section("Affected code that no test reaches", [[_name(n)] for n in result.test_gaps]),
+        _Section(
+            "Affected code that no test reaches",
+            len(result.test_gaps),
+            ([_name(n)] for n in result.test_gaps),
+        ),
         _Section(
             "Changed and affected code",
-            [
-                *([_name(c.id), c.kind.value, ""] for c in result.changes),
-                *(
-                    [_name(i.id), f"affected {i.kind.value}", f"{i.score:.2f}"]
-                    for i in result.impacted
-                    if i.kind != "test"
-                ),
-            ],
+            len(result.changes) + len(affected),
+            chain(
+                ([_name(c.id), c.kind.value, ""] for c in result.changes),
+                ([_name(i.id), f"affected {i.kind.value}", f"{i.score:.2f}"] for i in affected),
+            ),
             ("Code", "What", "Strength"),
             is_open=False,
         ),
         _Section(
             "References we couldn't resolve in these files",
-            [
+            len(result.unresolved),
+            (
                 [f"{code(f'{u.file}:{u.line}')}, {u.reason}: {code(u.text)}"]
                 for u in result.unresolved
-            ],
+            ),
             is_open=False,
         ),
     ]
 
 
 def _render(section: _Section, limit: int, rest: str) -> list[str]:
-    if not section.rows:
+    if not section.count:
         return []
-    shown = section.rows[:limit]
-    more = len(section.rows) - len(shown)
-    title = f"{section.title} ({len(section.rows)})"
+    shown = list(islice(section.rows, limit))
+    more = section.count - len(shown)
+    title = f"{section.title} ({section.count})"
     body = table(section.header, shown) if section.header else [f"- {r[0]}" for r in shown]
     if more:
         body += ["", f"… and {more} more; {rest}."]

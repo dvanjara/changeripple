@@ -50,7 +50,7 @@ def _considered(copy: WorkCopy, config: RepoConfig) -> list[str]:
 
 
 @dataclass(frozen=True)
-class _Rules:
+class Rules:
     """The two commits to compare, and what may be read from them."""
 
     base: str
@@ -61,28 +61,28 @@ class _Rules:
     exact: frozenset[str]
 
 
-def _rules(repo: GitRepo, base_ref: str, head_ref: str) -> _Rules:
+def find_rules(repo: GitRepo, base_ref: str, head_ref: str) -> Rules:
     head = repo.commit(head_ref)
     base = repo.merge_base(base_ref, head)
     # Settings come from the base branch, so a pull request can't weaken its own rules.
     config = load_config(repo, repo.commit(base_ref))
     exact, renamed = _renamed_secrets(repo, base, head, config)
-    return _Rules(
+    return Rules(
         base, head, config, BlockList(config.sensitive_paths, exact), renamed, frozenset(exact)
     )
 
 
-def _base_key(repo: GitRepo, rules: _Rules) -> str:
+def _base_key(repo: GitRepo, rules: Rules) -> str:
     present = {e.path for e in repo.tree(rules.base)}
     return graph_key(rules.base, rules.config, rules.exact & present)
 
 
 def find_graph_key(repo: GitRepo, base_ref: str, head_ref: str) -> str:
     """The key under which the graph of the merge base is saved."""
-    return _base_key(repo, _rules(repo, base_ref, head_ref))
+    return _base_key(repo, find_rules(repo, base_ref, head_ref))
 
 
-def _base_snapshot(repo: GitRepo, rules: _Rules, graphs: GraphStore | None) -> Snapshot:
+def _base_snapshot(repo: GitRepo, rules: Rules, graphs: GraphStore | None) -> Snapshot:
     key = _base_key(repo, rules) if graphs else ""
     found = graphs.load(key) if graphs else None
     if found is None:
@@ -93,7 +93,7 @@ def _base_snapshot(repo: GitRepo, rules: _Rules, graphs: GraphStore | None) -> S
 
 
 def index_commit(repo: GitRepo, ref: str, graphs: GraphStore | None = None) -> Snapshot:
-    return _base_snapshot(repo, _rules(repo, ref, ref), graphs)
+    return _base_snapshot(repo, find_rules(repo, ref, ref), graphs)
 
 
 def analyze(
@@ -104,7 +104,7 @@ def analyze(
     coverage: Coverage | None = None,
     graphs: GraphStore | None = None,
 ) -> Analysis:
-    rules = _rules(repo, base_ref, head_ref)
+    rules = find_rules(repo, base_ref, head_ref)
     base, head, config, block_list = rules.base, rules.head, rules.config, rules.block_list
 
     old_files = {e.path: e for e in repo.tree(base)}

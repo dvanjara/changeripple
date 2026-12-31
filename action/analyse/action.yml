@@ -10,6 +10,9 @@ outputs:
   mode:
     description: "analyse when there is a result, otherwise index or skip"
     value: ${{ steps.fetch.outputs.mode }}
+  ai:
+    description: "true when a repository admin has agreed to the AI explanation"
+    value: ${{ steps.fetch.outputs.ai }}
 
 runs:
   using: composite

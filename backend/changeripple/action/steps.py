@@ -2,24 +2,31 @@
 
 `fetch` has a token and network access, but only moves git objects. `run` reads code, and
 gets neither. They exchange one small file, the target.
+`explain` holds the AI key, and sees only the masked facts in the result.
 `publish` may write to the pull request, and sees only the finished result.
 """
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from changeripple.analysis import analyze, find_graph_key, index_commit
+from changeripple.analysis import analyze, find_graph_key, find_rules, index_commit
 from changeripple.core.hidden import hidden_characters
 from changeripple.core.model import HiddenCharacter
-from changeripple.core.result import PullRequestResult, ResultError, read_result
+from changeripple.core.result import PullRequestResult, ResultError, read_outcome, read_result
+from changeripple.llm.explain import Settings, confirm, explain
+from changeripple.llm.facts import build_facts
+from changeripple.llm.schema import Outcome, Problem
 from changeripple.report import pull_request as report
+from changeripple.report.markdown import code, table
 from changeripple.store.graphs import GraphStore
 from changeripple.vcs.git import GitRepo
+from changeripple.vcs.github import GitHubError
 from changeripple.vcs.provider import Check, PullRequest, VCSProvider
+from changeripple.vcs.workcopy import load_config
 
 BASE = "refs/changeripple/base"
 HEAD = "refs/changeripple/head"
@@ -35,6 +42,7 @@ class Target(BaseModel):
     mode: Literal["index", "analyse", "skip"]
     repository: str
     key: str = ""
+    ai: bool = False  # a repository admin has agreed to the AI explanation
     number: int = 0
     reason: str = ""
 
@@ -66,6 +74,17 @@ def _asked_for(name: str, event: Mapping[str, Any], github: VCSProvider) -> Pull
     return "the pull request is a draft" if pull.draft else pull
 
 
+def _ai_approved(repo: GitRepo, github: VCSProvider) -> bool:
+    """Only a current admin's name counts, read from the base branch."""
+    name = load_config(repo, repo.commit(BASE)).ai_approved_by
+    if name is None:
+        return False
+    try:
+        return github.is_admin(name)
+    except GitHubError:
+        return False
+
+
 def fetch(
     name: str, event: Mapping[str, Any], repository: str, github: VCSProvider, to: Path
 ) -> Target:
@@ -93,6 +112,7 @@ def fetch(
         repository=repository,
         number=pull.number,
         key=find_graph_key(repo, BASE, HEAD),
+        ai=_ai_approved(repo, github),
     )
 
 
@@ -108,12 +128,51 @@ def run(folder: Path) -> str:
         return f"Indexed {found.commit}: {len(found.document.nodes)} nodes"
     reused = graphs.load(target.key) is not None
     analysis = analyze(repo, BASE, HEAD, graphs=graphs)
+    facts = None
+    if target.ai:
+        rules = find_rules(repo, BASE, HEAD)
+        facts = build_facts(
+            repo, analysis, rules.block_list, rules.config.ai_exclude, rules.renamed
+        )
     result = PullRequestResult(
-        repository=target.repository, number=target.number, head=analysis.head, analysis=analysis
+        repository=target.repository,
+        number=target.number,
+        head=analysis.head,
+        analysis=analysis,
+        facts=facts,
     )
     (folder / "result.json").write_text(result.model_dump_json(by_alias=True), "utf-8")
     how = "a saved graph" if reused else "a new graph"
     return f"Pull request {target.number}: {analysis.status.value}, using {how} for the base"
+
+
+def write_explanation(result_file: Path, to: Path, read: Callable[[], Settings]) -> str:
+    """Ask the model, and save the outcome. Returns the audit record for the job summary."""
+    result = read_result(result_file)
+    outcome = explain(result, read)
+    to.write_text(outcome.model_dump_json(), "utf-8")
+    lines = [f"AI explanation: {outcome.problem.value if outcome.problem else outcome.status}"]
+    if outcome.audit:
+        lines += ["", *table(("Record", "Value"), [
+            (name.replace("_", " "), code(str(value)))
+            for name, value in outcome.audit.model_dump().items()
+        ])]  # fmt: skip
+    return "\n".join(lines)
+
+
+def _explanation(result: PullRequestResult, file: Path | None) -> Outcome | None:
+    """`file` is None when no AI step was meant to run."""
+    if file is None:
+        return None
+    outcome = read_outcome(file, result)
+    if outcome is None:
+        return Outcome(
+            head=result.head, number=result.number, status="failed", problem=Problem.MISSING
+        )
+    if result.facts is None:
+        # An explanation without facts can't be checked, so never show one.
+        return None if outcome.status == "explained" else outcome
+    return confirm(outcome, result.facts)
 
 
 def publish(
@@ -123,6 +182,7 @@ def publish(
     github: VCSProvider,
     result_file: Path,
     run_url: str,
+    explanation: Path | None = None,
 ) -> str:
     """Post the result, or say that there is none. Returns one line for the log.
 
@@ -147,7 +207,8 @@ def publish(
             for part, text in (("title", pull.title), ("description", pull.body))
             for line, point in hidden_characters(text.replace("\r\n", "\n"))
         ]
-        body = report.comment(result.analysis, in_text)
+        outcome = _explanation(result, explanation)
+        body = report.comment(result.analysis, in_text, outcome, result.facts)
         check = report.check(result.analysis, in_text)
         log = f"Published to pull request {pull.number}: {check.title}"
     _publish_both(github, pull, body, check)
@@ -167,7 +228,7 @@ def write_target(folder: Path, target: Target, outputs: Path | None) -> None:
     (folder / "target.json").write_text(target.model_dump_json(), "utf-8")
     if outputs:
         with outputs.open("a", encoding="utf-8") as file:
-            file.write(f"mode={target.mode}\nkey={target.key}\n")
+            file.write(f"mode={target.mode}\nkey={target.key}\nai={str(target.ai).lower()}\n")
 
 
 def read_event(path: Path) -> Mapping[str, Any]:

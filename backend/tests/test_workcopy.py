@@ -119,3 +119,16 @@ def test_a_ref_that_looks_like_an_option_is_rejected(repo: Path) -> None:
 
     with pytest.raises(GitError):
         GitRepo(repo).commit("--all")
+
+
+def test_saved_file_lists_never_hide_a_moved_branch(repo: Path) -> None:
+    source = GitRepo(repo)
+    first = commit_files(repo, {"a.py": ""})
+    assert [e.path for e in source.tree("main")] == ["a.py"]
+    assert source.commit("main") == first
+    second = commit_files(repo, {"b.py": ""})
+
+    assert source.commit("main") == second
+    assert [e.path for e in source.tree("main")] == ["a.py", "b.py"]
+    assert source.tree(first) is source.tree(first)
+    assert [e.path for e in source.tree(first)] == ["a.py"]

@@ -76,7 +76,9 @@ def test_a_fork_pull_request_gives_the_same_result_as_the_command_line(
 
     assert (target.mode, target.number) == ("analyse", 7)
     assert "a new graph" in log
-    assert f"mode=analyse\nkey={target.key}\n" == (tmp_path / "run" / "outputs").read_text()
+    assert (
+        f"mode=analyse\nkey={target.key}\nai=false\n" == (tmp_path / "run" / "outputs").read_text()
+    )
     assert result.analysis == analyze(GitRepo(path), "main", head)
     assert [t.id for t in result.analysis.tests] == ["tests/test_cart.py#test_total:test"]
 

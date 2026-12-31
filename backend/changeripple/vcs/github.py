@@ -94,6 +94,9 @@ class GitHub:
         ]
         return min(matching, key=lambda p: p.number, default=None)
 
+    def is_admin(self, user: str) -> bool:
+        return bool(self._get(f"/collaborators/{quote(user)}/permission")["permission"] == "admin")
+
     def _own_comment(self, number: int) -> int | None:
         """Our comment. Anyone can copy the marker, so its author must match as well."""
         page = 1

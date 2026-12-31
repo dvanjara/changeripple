@@ -17,6 +17,8 @@ class RepoConfig(BaseModel):
     critical_features: list[str] = Field(default_factory=list)
     ignore: list[str] = Field(default_factory=list)
     sensitive_paths: list[str] = Field(default_factory=list)
+    # The GitHub name of the repository admin who agreed to the AI explanation
+    ai_approved_by: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{1,39}$")
     ai_exclude: list[str] = Field(default_factory=list)
     aliases: dict[str, str] = Field(default_factory=dict)
 

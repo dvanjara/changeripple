@@ -18,6 +18,7 @@ from changeripple.cli.text import analysis_text, path_text
 from changeripple.core.config import ConfigError
 from changeripple.graph.traverse import Graph
 from changeripple.indexers.typescript import IndexerError
+from changeripple.llm.explain import read_settings
 from changeripple.report.pull_request import comment
 from changeripple.store.graphs import GraphStore
 from changeripple.testselect.coverage import CoverageError, read_coverage
@@ -186,9 +187,26 @@ class _Preview(GitHub):
         typer.echo(f"--- check on {commit}: {check.conclusion}, {check.title}\n{check.text}")
 
 
+@action.command("explain")
+def action_explain(
+    result: Annotated[Path, typer.Argument(help="The result file")],
+    to: Annotated[Path, typer.Argument(help="Where to write the explanation")],
+) -> None:
+    """Ask the AI model to explain a result. Needs the AI settings and network access."""
+    with _errors():
+        record = steps.write_explanation(result, to, lambda: read_settings(os.environ))
+        typer.echo(record)
+        if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with Path(summary).open("a", encoding="utf-8") as file:
+                file.write(f"{record}\n")
+
+
 @action.command("publish")
 def action_publish(
     result: Annotated[Path, typer.Argument(help="The result file, which may be missing")],
+    explanation: Annotated[
+        Path | None, typer.Option(help="The AI step's file, if that step was meant to run")
+    ] = None,
     dry_run: Annotated[bool, typer.Option(help="Print instead of publishing")] = False,
 ) -> None:
     """Post the result on the pull request. Needs a token that may write there."""
@@ -197,7 +215,7 @@ def action_publish(
         repository = os.environ["GITHUB_REPOSITORY"]
         run = os.environ.get("GITHUB_RUN_ID", "")
         url = f"{os.environ['GITHUB_SERVER_URL']}/{repository}/actions/runs/{run}"
-        typer.echo(steps.publish(name, event, repository, github, result, url))
+        typer.echo(steps.publish(name, event, repository, github, result, url, explanation))
 
 
 app.add_typer(action, name="action")

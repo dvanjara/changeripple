@@ -92,3 +92,8 @@ def code_point(char: str) -> str:
 def reveal(text: str) -> str:
     """Replace every invisible or control character with its code point."""
     return "".join(f"[{code_point(c)}]" if _is_suspect(c) or c in "\r\f" else c for c in text)
+
+
+def strip_hidden(text: str) -> str:
+    """Remove every invisible or control character, including harmless ones."""
+    return "".join(c for c in text if not _is_suspect(c))
