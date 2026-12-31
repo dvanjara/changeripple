@@ -8,7 +8,7 @@ Details for each phase are in `docs/phases/`.
 
 - Phase 0, setup: **Done** on 31 Dec 2026. CI hasn't run yet; it needs approval to push, by Phase 4.
 - Phase 1, indexer and blast radius CLI: **Done** on 31 Dec 2026. `--coverage` moves to Phase 2 and `--format markdown` to Phase 4, as planned there.
-- Phase 2, risk, tests and measurement: **Open**. Built and measured on 31 Dec 2026 with `encode/httpx` as the second repo; numeric targets still need the user's agreement. Results are in `evaluation/results/phase-2.md`.
+- Phase 2, risk, tests and measurement: **Done** on 31 Dec 2026, with `encode/httpx` as the second repo. The risk score isn't shown to predict damage. Results are in `evaluation/results/phase-2.md`.
 - Phases 3 to 7: not started.
 
 ## 1. Goal and scope
@@ -260,6 +260,8 @@ Without a config, infer features from routes and top-level folders. For a PR, re
 - Baselines to beat: "same-folder tests" and "tests importing the changed file directly".
 
 **Accept when:** the same input always gives the same score, every factor shows evidence, ties are ordered by node ID, and a results file compares us with both baselines, including where we lose. Set numeric targets with the user after the first measurement.
+
+**Targets agreed on 31 Dec 2026,** for injected faults in each repo: at least 85% of failing tests recommended, 90% of faults caught and 65% of the suite skipped. There is no target for the risk score until there is better evidence.
 
 ## 10. Phase 3: service and storage
 

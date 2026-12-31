@@ -38,6 +38,8 @@ Each fault changes one Python function. The full test suite then ran in a dispos
 - httpx: 1 test case is skipped by the suite itself. 3 cases, from 2 test functions, fail offline without any fault and are left out.
 - Only the 58 backend tests of the demo repo ran, not its 62 browser tests.
 
+**Agreed targets,** for each repo: at least 85% of failing tests recommended, 90% of faults caught and 65% of the suite skipped. They were set after this measurement, to guard against getting worse. Both reporting sets meet them.
+
 ## Past commits
 
 Only the code change is analysed. The answer is the set of existing test files that the authors updated in the same commit. This is weaker proof than a failing test. The counts are test files.

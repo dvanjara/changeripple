@@ -1,6 +1,6 @@
 # Phase 2: risk, tests and measurement
 
-**Status:** built and measured; open until the user agrees numeric targets
+**Status:** done
 **Date:** 31 Dec 2026
 
 ## What was built
@@ -26,7 +26,7 @@
 - Ties ordered by node ID: `test_equal_scores_are_ordered_by_node_id`.
 - Results compare both baselines, including where we lose: `evaluation/results/phase-2.md`.
 - `scripts/dev.py check`: 139 Python and 33 TypeScript tests pass. `evaluation/check_demo.py` still passes.
-- **Open:** numeric targets, to be set with the user.
+- Targets agreed with the user, for injected faults in each repo: at least 85% of failing tests recommended, 90% of faults caught and 65% of the suite skipped. Both repos meet them on the reporting set. They were set after the measurement, to guard against getting worse.
 
 ## Known gaps
 
@@ -39,5 +39,5 @@
 
 ## Needed for Phase 3
 
-- Agreed targets.
+- The user's go-ahead to start.
 - Stored graphs, so that an analysis doesn't index both commits every time.
