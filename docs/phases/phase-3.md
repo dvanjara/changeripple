@@ -36,7 +36,7 @@ Workflow files pass `actionlint`. The one `zizmor` finding, the `workflow_run` t
 
 ## Known gaps
 
-- The run without a saved graph was proven only in the rehearsal; every pull request on GitHub found one.
+- The run without a saved graph was proven only in the rehearsal at first. Phase 4 proved it on GitHub.
 - GitHub didn't hold the fork's run for approval, because its author owns the test repo. A stranger's first pull request may be held.
 - If one branch has open pull requests to two base branches, only the oldest is analysed.
 - A pull request to a branch other than the default one reuses a graph only if its merge base was once pushed to the default branch.
