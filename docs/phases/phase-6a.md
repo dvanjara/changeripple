@@ -25,7 +25,7 @@
 | Check | Result |
 |---|---|
 | The page reads what Python writes | `test_map_link.py` reads links with the page's own code: real, very large and hostile |
-| Bad links are harmless | `web-map.test.js`: 24 damaged, oversized or forged links are refused; hostile names stay text |
+| Bad links are harmless | `web-map.test.js`: 27 damaged, oversized or forged links are refused; hostile names stay text |
 | The rest of the comment is unchanged | `test_the_comment_only_gains_one_line`, for every sample; the limit is tested with a very large change |
 | Works from a real pull request | Clicked on PR 2: the map opens, and all 204 items can be reached. PR 3, from the fork: all 21. Links to the code open |
 | The user has checked the page | **Open** |
