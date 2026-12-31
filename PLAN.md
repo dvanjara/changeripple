@@ -13,7 +13,7 @@ Details for each phase are in `docs/phases/`.
 - Phase 4, results on the pull request: **Done** on 31 Dec 2026, proven on the same three pull requests.
 - Phase 5, AI explanation: **Done** on 31 Dec 2026, with `openai/gpt-6.1-terra` as the default model, proven on the same three pull requests.
 - Phase 6, rich PR report: **Open**. Built and tested; still missing is the user's check of the comment in light and dark themes.
-- Phase 6A, interactive impact map: in progress.
+- Phase 6A, interactive impact map: **Open**. Live and tested; still missing is the user's check of the page.
 - Phase 7: not started. Phases 3 and 4 were redesigned on 31 Dec 2026 to run on GitHub Actions instead of a Docker service.
 
 ## 1. Goal and scope
