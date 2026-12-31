@@ -1,6 +1,6 @@
 # Phase 3: analysis on GitHub Actions
 
-**Status:** open. Built, rehearsed and pushed; the checks on real pull requests are left
+**Status:** open. Everything is proven on GitHub except a pull request from a fork
 **Date:** 31 Dec 2026
 
 ## What was built
@@ -25,11 +25,12 @@ Local, all passed: `scripts/dev.py check` (161 Python and 33 TypeScript tests) a
 
 | Check | Local proof | On GitHub |
 |---|---|---|
-| Branch and fork PRs produce a result artifact | `test_a_fork_pull_request_gives_the_same_result_as_the_command_line` | **Open** |
-| CLI and action agree, with and without a saved graph | Rehearsal, on a demo repo change | **Open** |
-| A PR that edits the trigger can't change the result | Follows from the design, not tested | **Open** |
-| No network, secrets or write access while analysing | Rehearsal, for network, variables and `sudo` | **Open**, also for token rights |
-| Demo PR under 5 minutes | About 20 seconds in the rehearsal, with 3 CPUs | **Open** |
+| A branch PR produces a result artifact | Unit tests | Passed: PR 2 of the test repo |
+| A fork PR produces a result artifact | `test_a_fork_pull_request_gives_the_same_result_as_the_command_line` | **Open** |
+| CLI and action agree, with and without a saved graph | Rehearsal, on a demo repo change | Passed with a saved graph: the results of PRs 1 and 2 equal the command line's on Windows |
+| A PR that edits the trigger can't change the result | None | Passed: PR 1 edits the trigger and asks for all rights. Its result is right, and lists the trigger as not assessed |
+| No network, secrets or write access while analysing | Rehearsal, for network, variables and `sudo` | Passed: the step stops if the network is reachable, and the token only had read rights |
+| Demo PR under 5 minutes | About 20 seconds in the rehearsal | Passed: 13 seconds |
 
 Workflow files pass `actionlint`. The one `zizmor` finding, the `workflow_run` trigger, is a deliberate choice, explained and marked in the file.
 
@@ -42,4 +43,4 @@ On GitHub, CI passes, and a push to `dvanjara/changeripple-test` built the graph
 
 ## Needed to close
 
-- Test pull requests in `dvanjara/changeripple-test`: from `items-route`, from `edit-trigger`, and from a fork under another account or organisation.
+- A pull request to `dvanjara/changeripple-test` from a fork under another account or organisation.

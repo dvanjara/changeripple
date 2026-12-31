@@ -9,7 +9,7 @@ Details for each phase are in `docs/phases/`.
 - Phase 0, setup: **Done** on 31 Dec 2026. CI first passed on GitHub the same day.
 - Phase 1, indexer and blast radius CLI: **Done** on 31 Dec 2026. `--coverage` moves to Phase 2 and `--format markdown` to Phase 4, as planned there.
 - Phase 2, risk, tests and measurement: **Done** on 31 Dec 2026, with `encode/httpx` as the second repo. The risk score isn't shown to predict damage. Results are in `evaluation/results/phase-2.md`.
-- Phase 3, analysis on GitHub Actions: **Open**. Built, and rehearsed in a container on 31 Dec 2026. Pushes work on GitHub; the pull request checks are still open.
+- Phase 3, analysis on GitHub Actions: **Open**. Built, and rehearsed in a container on 31 Dec 2026. All checks pass on GitHub except a pull request from a fork, which is still open.
 - Phases 4 to 7: not started. Phases 3 and 4 were redesigned on 31 Dec 2026 to run on GitHub Actions instead of a Docker service.
 
 ## 1. Goal and scope
