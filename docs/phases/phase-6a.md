@@ -1,6 +1,6 @@
 # Phase 6A: interactive impact map
 
-**Status:** open. Built, tested and live; the user still has to check the page.
+**Status:** done. The user confirmed the comment and the page on 31 Dec 2026.
 **Date:** 31 Dec 2026
 
 ## What was built
@@ -28,7 +28,7 @@
 | Bad links are harmless | `web-map.test.js`: 27 damaged, oversized or forged links are refused; hostile names stay text |
 | The rest of the comment is unchanged | `test_the_comment_only_gains_one_line`, for every sample; the limit is tested with a very large change |
 | Works from a real pull request | Clicked on PR 2: the map opens, and all 204 items can be reached. PR 3, from the fork: all 21. Links to the code open |
-| The user has checked the page | **Open** |
+| The user has checked the page | Confirmed by the user on 31 Dec 2026 |
 
 ## Known gaps
 
