@@ -1,0 +1,5 @@
+# For scripts/ and evaluation/; backend/ has its own settings in pyproject.toml.
+extend = "backend/pyproject.toml"
+
+[lint]
+extend-ignore = ["T20"]

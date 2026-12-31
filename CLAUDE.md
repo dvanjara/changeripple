@@ -1,0 +1,24 @@
+# ChangeRipple AI
+
+Predicts the regression risk of a GitHub pull request before merge. `PLAN.md` is the source of truth: read the section for the current phase before coding, and follow its rules in sections 2, 19 and 20.
+
+## Commands
+
+- `uv run scripts/dev.py setup` installs locked packages
+- `uv run scripts/dev.py check` runs all linters and tests; `lint`, `test` and `format` run one part
+- One Python test: `uv run --project backend pytest backend/tests/test_cli.py -k name`
+- One TypeScript test: `npx vitest run tests/document.test.ts` in `indexer-ts/`
+
+## Working rules
+
+- Build phases in order. Close each one with the `finish-phase` skill; notes go in `docs/phases/`.
+- Scores, graph and test ranking are deterministic. The LLM never changes them.
+- Never run code, installs or config from an analysed repository inside the service, and never open its sensitive files.
+- Add packages with `uv add` or `npm install --save-exact`, and commit the lock files.
+- Keep `typescript` at 6.0.x. Version 7 doesn't expose the compiler API we use.
+- Ask before pushing, publishing, spending money or changing scope.
+
+## Environment
+
+- Windows 10, 4 threads and 12 GB of RAM: run at most three heavy processes at once.
+- The demo repo is cloned at `D:\changeripple-demo\full-stack-fastapi-template`, outside this project. Treat it as read-only.
