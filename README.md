@@ -53,3 +53,7 @@ uv run scripts/dev.py test
 - `examples/`: workflow files to copy
 - `evaluation/`: measurement scripts
 - `docs/phases/`: notes on each build phase
+
+## Licence
+
+[MIT](LICENSE)
