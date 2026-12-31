@@ -15,6 +15,7 @@ MAX_CHECK = 65_000
 _COMMENT_ROWS = 10
 _CHECK_ROWS = 300
 _TOP_REASONS = 3
+_MAX_ABOUT = 3
 
 
 @dataclass(frozen=True)
@@ -116,7 +117,9 @@ def _explanation(outcome: Outcome | None, facts: Facts | None) -> list[str]:
     answer = outcome.explanation
 
     def about(ids: Sequence[str]) -> str:
-        return ", ".join(code(facts.nodes[i].name) for i in dict.fromkeys(ids))
+        names = [code(facts.nodes[i].name) for i in dict.fromkeys(ids)]
+        more = len(names) - _MAX_ABOUT
+        return ", ".join(names[:_MAX_ABOUT]) + (f" and {more} more" if more > 0 else "")
 
     lines = ["", "### AI explanation", "", "> AI-generated, please verify."]
     if facts.trimmed:

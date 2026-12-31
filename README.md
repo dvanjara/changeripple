@@ -2,7 +2,7 @@
 
 Shows what a pull request could break before it is merged: affected code, a regression risk score with reasons, and the tests to run. Results appear on the pull request itself.
 
-**Status:** early development. The command line finds what a change affects in Python and JavaScript/TypeScript repositories, scores the risk with reasons, and ranks the tests to run. A GitHub action does the same on pull requests and posts a comment and a check. An optional AI explanation is built and tried with real models, but not yet on GitHub. Diagrams aren't built yet. See [PLAN.md](PLAN.md) for the design and progress.
+**Status:** early development. The command line finds what a change affects in Python and JavaScript/TypeScript repositories, scores the risk with reasons, and ranks the tests to run. A GitHub action does the same on pull requests and posts a comment and a check. An AI model can explain the result, if you turn it on. Diagrams aren't built yet. See [PLAN.md](PLAN.md) for the design and progress.
 
 ## Use
 

@@ -26,6 +26,7 @@ from changeripple.llm.prompt import INSTRUCTIONS, user_message
 from changeripple.llm.provider import MAX_OUTPUT_TOKENS, Answer, OpenRouter, ProviderError
 from changeripple.llm.schema import Facts, Outcome, Problem
 from changeripple.report.markdown import prose
+from changeripple.report.pull_request import comment
 from changeripple.vcs.github import GitHubError
 
 __all__ = ["served"]  # a fixture, used by name
@@ -304,6 +305,17 @@ def test_prose() -> None:
     )
     assert prose("see https://a.b/c and [x](http://y)") == "see [link removed] and [link removed]"
     assert prose("commit abc1234def :shipit: *") == "commit `abc1234def` `:shipit`: `*`"
+
+
+def test_long_lists_of_names_are_cut(edited: Analysed) -> None:
+    result, found = edited
+    ids = list(found.nodes)
+    scenario = {"description": "Totals become zero.", "node_ids": ids}
+    text = good_answer(found, failure_scenarios=[scenario])
+    outcome = explain(packed(result, found), lambda: SETTINGS, lambda _: Recorded(text))
+
+    assert len(ids) == 4
+    assert "`app/cart.py#total` and 1 more</sub>" in comment(result, (), outcome, found)
 
 
 # --- through the action
