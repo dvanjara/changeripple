@@ -64,6 +64,14 @@ class GitRepo:
             )
         return entries
 
+    def renames(self, base: str, head: str) -> dict[str, str]:
+        """Old to new paths of moved files. Git compares contents, but only names come back."""
+        out = self.run(
+            "diff-tree", "-r", "-M", "-z", "--diff-filter=R", "--name-status", base, head
+        )
+        fields = [os.fsdecode(f) for f in out.split(b"\0")[:-1]]
+        return {fields[i + 1]: fields[i + 2] for i in range(0, len(fields), 3)}
+
     def blobs(self, blobs: Sequence[str]) -> Iterator[bytes]:
         """Yield the content of each blob, in order, exactly as stored in git."""
         with subprocess.Popen(  # noqa: S603 - fixed program, no shell

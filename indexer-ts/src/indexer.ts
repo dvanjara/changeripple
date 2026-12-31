@@ -410,6 +410,7 @@ class Indexer {
       if (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) {
         this.#noteImport(statement.moduleSpecifier, statement);
         if (ts.isExportDeclaration(statement)) this.#markUsed(statement.moduleSpecifier);
+        else this.#checkNames(statement);
       }
     }
     this.#visit(file);
@@ -433,6 +434,22 @@ class Indexer {
     const asset = plain.startsWith(".") && this.#files.has(path.join(path.dirname(from), plain));
     if (isLocal && !asset && !target) this.#report(node, "module not found");
     return undefined;
+  }
+
+  /** Report imported names that their module doesn't export. */
+  #checkNames(statement: ts.ImportDeclaration): void {
+    const bindings = statement.importClause?.namedBindings;
+    const module = this.#checker.getSymbolAtLocation(statement.moduleSpecifier);
+    if (!bindings || !ts.isNamedImports(bindings) || !this.#imports.has(statement.moduleSpecifier)) return;
+    if (!module?.exports?.size || module.exports.has(ts.InternalSymbolName.ExportEquals)) return;
+    const names = new Set(this.#checker.getExportsOfModule(module).map((symbol) => symbol.name));
+    for (const item of bindings.elements) {
+      const symbol = this.#checker.getSymbolAtLocation(item.name);
+      const real = symbol && this.#checker.getAliasedSymbol(symbol);
+      if (!names.has((item.propertyName ?? item.name).text) && !real?.declarations) {
+        this.#report(item, "name not found");
+      }
+    }
   }
 
   #markUsed(specifier: ts.Node | undefined): void {

@@ -36,7 +36,7 @@ LINT = [
     Step("tsc", INDEXER, ("npx", "--no-install", "tsc", "--noEmit")),
 ]
 TEST = [
-    Step("pytest", BACKEND, (*UV, "pytest", "-q")),
+    Step("pytest", BACKEND, (*UV, "pytest", "-q", "-n", "3")),
     Step("vitest", INDEXER, ("npx", "--no-install", "vitest", "run")),
 ]
 TASKS = {"setup": SETUP, "format": FORMAT, "lint": LINT, "test": TEST, "check": LINT + TEST}
@@ -46,7 +46,7 @@ def run(step: Step) -> tuple[Step, int, str]:
     program = shutil.which(step.command[0])
     if program is None:
         return step, 127, f"{step.command[0]} is not on PATH\n"
-    done = subprocess.run(  # noqa: S603 - fixed commands defined above
+    done = subprocess.run(
         (program, *step.command[1:]),
         cwd=step.cwd,
         stdout=subprocess.PIPE,

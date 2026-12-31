@@ -170,6 +170,16 @@ test("broken imports, dynamic calls and dynamic imports are reported", () => {
   ]);
 });
 
+test("an import of a name that no longer exists is reported", () => {
+  const document = index({
+    "a.ts": "export const one = 1;",
+    "b.ts": `export * from "./a"; export * from "library";`,
+    "use.ts": `import { one, two } from "./a"; import { one as x } from "./b"; export const y = [one, two, x];`,
+  });
+
+  expect(document.unresolved.map((u) => `${u.text}: ${u.reason}`)).toEqual(["two: name not found"]);
+});
+
 test("files that weren't listed are never read", () => {
   const document = index(
     { "use.ts": `import { save } from "./private"; export function run() { save(); }` },

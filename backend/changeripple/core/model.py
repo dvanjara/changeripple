@@ -89,8 +89,105 @@ class Unresolved(_Model):
     reason: str
 
 
+class Link(_Model):
+    """A request or browser visit, before it is matched to a route or page."""
+
+    source: str = Field(alias="from")
+    kind: Literal["http", "visit"]
+    method: str
+    path: str
+    file: str
+    line: int
+
+
+class Stats(_Model):
+    """Calls by outcome. `external` means a library or built-in."""
+
+    resolved: int = 0
+    external: int = 0
+    unresolved: int = 0
+
+
+class RawIndex(_Model):
+    """What one language indexer returns, before links are matched across languages."""
+
+    schema_version: Literal[1] = 1
+    nodes: tuple[Node, ...] = ()
+    edges: tuple[Edge, ...] = ()
+    links: tuple[Link, ...] = ()
+    unresolved: tuple[Unresolved, ...] = ()
+    stats: Stats = Stats()
+
+
 class IndexDocument(_Model):
     schema_version: Literal[1] = 1
     nodes: tuple[Node, ...] = ()
     edges: tuple[Edge, ...] = ()
     unresolved: tuple[Unresolved, ...] = ()
+    stats: Stats = Stats()
+
+
+class Framework(_Model):
+    """A framework in use that has no rules here, so some links are missing."""
+
+    name: str
+    evidence: str
+    folder: str
+    missing: str
+
+
+class ChangeKind(StrEnum):
+    ADDED = "added"
+    DELETED = "deleted"
+    RENAMED = "renamed"
+    SIGNATURE = "signature changed"
+    BODY = "body changed"
+    REWIRED = "uses different code"
+
+
+class Change(_Model):
+    id: str
+    kind: ChangeKind
+    file: str
+    start: int
+    end: int
+    previous_id: str | None = None
+
+
+class Impacted(_Model):
+    """A node that a change can reach, with the path that proves it."""
+
+    id: str
+    kind: NodeKind
+    file: str
+    start: int
+    score: float
+    path: tuple[Edge, ...]
+
+
+class SkippedFile(_Model):
+    path: str
+    reason: str
+
+
+class AnalysisStatus(StrEnum):
+    ASSESSED = "assessed"
+    NO_IMPACT = "no impact found"
+    NOT_ASSESSED = "not assessed"
+
+
+class Analysis(_Model):
+    schema_version: Literal[1] = 1
+    status: AnalysisStatus
+    base: str
+    head: str
+    changes: tuple[Change, ...] = ()
+    impacted: tuple[Impacted, ...] = ()
+    # Dependents beyond the traversal limits
+    cut_off: tuple[str, ...] = ()
+    not_assessed: tuple[SkippedFile, ...] = ()
+    sensitive: tuple[str, ...] = ()
+    frameworks: tuple[Framework, ...] = ()
+    # Only those in changed or impacted files; `stats` covers the whole repository
+    unresolved: tuple[Unresolved, ...] = ()
+    stats: Stats = Stats()

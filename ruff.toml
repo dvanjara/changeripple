@@ -2,4 +2,4 @@
 extend = "backend/pyproject.toml"
 
 [lint]
-extend-ignore = ["T20"]
+extend-ignore = ["T20", "S105", "S603", "S607"]

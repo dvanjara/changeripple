@@ -27,10 +27,12 @@ class BlockList:
 
     A pattern without a slash matches a file or folder name at any depth. A pattern with a
     slash matches from the repository root, and `**` covers any number of folders. When a
-    folder matches, everything inside it is blocked.
+    folder matches, everything inside it is blocked. `exact` holds single paths, such as the
+    new name of a renamed sensitive file.
     """
 
-    def __init__(self, extra: Iterable[str] = ()) -> None:
+    def __init__(self, extra: Iterable[str] = (), exact: Iterable[str] = ()) -> None:
+        self._exact = frozenset(exact)
         names: list[str] = []
         paths: list[str] = []
         for pattern in (*BUILT_IN, *extra):
@@ -41,6 +43,8 @@ class BlockList:
         self._paths = tuple(p.lstrip("/") for p in paths)
 
     def blocks(self, path: str) -> bool:
+        if path in self._exact:
+            return True
         whole = PurePosixPath(_normalise(path))
         for candidate in (whole, *whole.parents):
             if any(PurePosixPath(candidate.name).full_match(p) for p in self._names):
