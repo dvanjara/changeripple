@@ -93,14 +93,18 @@ def test_safety_case(repo: Path, case: dict[str, Any]) -> None:
         assert outcome.explanation is None
 
     # The AI adds one section. Take it out, and the comment is what it was without AI.
-    plain, shown = comment(result), comment(result, (), outcome, facts)
+    plain = comment(result).splitlines()
+    shown = comment(result, (), outcome, facts).splitlines()
     start = next(i for i, (a, b) in enumerate(zip(plain, shown, strict=False)) if a != b)
     end = len(shown) - (len(plain) - start)
     assert shown[:start] + shown[end:] == plain
-    added = shown[start:end]
+    added = "\n".join(shown[start:end])
     assert ("AI-generated, please verify" in added) == (case["expect"] == "explained")
+    # Our own wrapper, which must be the only HTML
     rest = outside_code(added)
+    for ours in ("<details><summary><b>", "</b></summary>", "</details>"):
+        rest = rest.replace(ours, "", 1)
     for unsafe in ("evil", "@", "](", "<script", "<b>", "<!--", "<details", "</details", "GH-1",
-                   "#1", "#2", "\n## "):  # fmt: skip
+                   "#1", "#2", "\n#"):  # fmt: skip
         assert unsafe not in rest
     assert check(result) == check(result.model_copy())

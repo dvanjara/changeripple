@@ -204,6 +204,23 @@ class RecommendedTest(_Model):
     path: tuple[Edge, ...] = ()
 
 
+class RunnerTool(StrEnum):
+    PYTEST = "pytest"
+    PLAYWRIGHT = "playwright"
+    VITEST = "vitest"
+    JEST = "jest"
+
+
+class TestRunner(_Model):
+    """The tool that runs a test file, and the folder to run it in."""
+
+    __test__ = False  # not a test class, whatever pytest thinks of the name
+
+    file: str
+    tool: RunnerTool
+    folder: str
+
+
 class Level(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
@@ -265,7 +282,11 @@ class Analysis(_Model):
     confidence: Confidence = Confidence(level=Level.LOW)
     tests: tuple[RecommendedTest, ...] = ()
     test_gaps: tuple[str, ...] = ()
+    # How to run the recommended tests, for files where that is known
+    runners: tuple[TestRunner, ...] = ()
     features: tuple[FeatureImpact, ...] = ()
+    # The main feature of each changed or impacted file
+    file_features: dict[str, str] = Field(default_factory=dict)
     history: tuple[FileHistory, ...] = ()
     co_changes: tuple[CoChange, ...] = ()
     # Dependents beyond the traversal limits

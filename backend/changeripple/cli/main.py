@@ -214,8 +214,9 @@ def action_publish(
         name, event, github = _job(_Preview if dry_run else GitHub)
         repository = os.environ["GITHUB_REPOSITORY"]
         run = os.environ.get("GITHUB_RUN_ID", "")
-        url = f"{os.environ['GITHUB_SERVER_URL']}/{repository}/actions/runs/{run}"
-        typer.echo(steps.publish(name, event, repository, github, result, url, explanation))
+        source = f"{os.environ['GITHUB_SERVER_URL']}/{repository}"
+        url = f"{source}/actions/runs/{run}"
+        typer.echo(steps.publish(name, event, repository, github, result, url, explanation, source))
 
 
 app.add_typer(action, name="action")

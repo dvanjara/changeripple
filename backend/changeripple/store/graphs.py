@@ -17,7 +17,7 @@ from pathlib import Path
 from pydantic import TypeAdapter, ValidationError
 
 from changeripple.core.config import RepoConfig
-from changeripple.core.model import Framework, IndexDocument
+from changeripple.core.model import Framework, IndexDocument, TestRunner
 from changeripple.vcs.workcopy import SkipReason
 
 _MAX_BYTES = 1_000_000_000
@@ -33,6 +33,7 @@ class Snapshot:
     document: IndexDocument
     frameworks: tuple[Framework, ...]
     skipped: dict[str, SkipReason]
+    runners: tuple[TestRunner, ...] = ()
 
 
 @dataclass(frozen=True)

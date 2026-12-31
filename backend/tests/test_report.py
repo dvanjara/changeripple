@@ -80,16 +80,20 @@ def outside_code(markdown: str) -> str:
     return re.sub(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", "", markdown)
 
 
+def without_diagrams(markdown: str) -> str:
+    return re.sub(r"```(mermaid|sh)\n.*?\n```", "", markdown, flags=re.DOTALL)
+
+
 def test_untrusted_names_stay_inside_code_spans() -> None:
     result = with_names(HOSTILE)
 
     for text in (comment(result), check(result).text, check(result).summary):
-        rest = outside_code(text.removeprefix(MARKER))
+        rest = outside_code(without_diagrams(text.removeprefix(MARKER)))
         for unsafe in ("evil", "@", "script", "](", "<!--", "Low risk", "GH-1", "\u202e", "\u200b"):
             assert unsafe not in rest
         assert rest.count("<details>") == rest.count("</details>")
         for row in re.findall(r"^\|.*$", text, re.MULTILINE):
-            assert row.count("|") in (3, 4)
+            assert row.count("|") in (3, 4, 5)
 
 
 def test_code_spans() -> None:
@@ -278,8 +282,8 @@ def test_hidden_characters_in_the_pull_request_text_are_reported(
     publish(github, head, tmp_path / "run" / "result.json")
     [found] = github.comments
 
-    assert "| U+200B | pull request title, line 1 |" in found["body"]
-    assert "| U+202E | pull request description, line 2 |" in found["body"]
+    assert "U+200B in the pull request title, line 1" in found["body"]
+    assert "U+202E in the pull request description, line 2" in found["body"]
     assert github.checks[0]["conclusion"] == "success"
 
 

@@ -25,6 +25,7 @@ from changeripple.graph.traverse import Graph, Limits, Reach
 from changeripple.history.mine import History, mine_history
 from changeripple.indexers.frameworks import detect_frameworks
 from changeripple.indexers.repository import index_repository, is_code, is_ignored
+from changeripple.indexers.runners import find_runners
 from changeripple.risk.confidence import rate_confidence
 from changeripple.risk.features import Features
 from changeripple.risk.score import score_risk
@@ -37,11 +38,14 @@ from changeripple.vcs.workcopy import SkipReason, WorkCopy, load_config, work_co
 
 def snapshot(repo: GitRepo, commit: str, config: RepoConfig, block_list: BlockList) -> Snapshot:
     with work_copy(repo, commit, block_list) as copy:
+        document = index_repository(copy, config)
+        tests = {n.file for n in document.nodes if n.kind == NodeKind.TEST}
         return Snapshot(
             copy.commit,
-            index_repository(copy, config),
+            document,
             detect_frameworks(copy.root, _considered(copy, config)),
             copy.skipped,
+            find_runners(copy.root, copy.files, tests),
         )
 
 
@@ -156,6 +160,7 @@ def analyze(
     relevant = tuple(
         f for _, f in sorted(frameworks.items()) if any(_inside(p, f.folder) for p in touched)
     )
+    recommended = {t.file for t in result.tests}
     unresolved = tuple(u for u in after.document.unresolved if u.file in touched)
     return result.model_copy(
         update={
@@ -167,6 +172,7 @@ def analyze(
             "hidden": hidden,
             "frameworks": relevant,
             "unresolved": unresolved,
+            "runners": tuple(r for r in after.runners if r.file in recommended),
             "stats": after.document.stats,
             "risk": None if status is AnalysisStatus.NOT_ASSESSED else result.risk,
             "confidence": rate_confidence(
@@ -190,7 +196,9 @@ def assess(
     impacted, cut_off = _impact(old_graph, new_graph, changes, history, limits or Limits())
     scores = [(c.file, 1.0) for c in changes if not c.id.endswith(":test")]
     scores += [(i.file, i.score) for i in impacted if i.kind not in (NodeKind.TEST, NodeKind.FILE)]
-    features = Features(config, (before, after)).affected(scores)
+    grouping = Features(config, (before, after))
+    features = grouping.affected(scores)
+    files = sorted({c.file for c in changes} | {i.file for i in impacted})
     risk, gaps = score_risk(changes, impacted, features, history.files, old_graph, new_graph)
     covering: set[str] = set()
     if coverage:
@@ -213,6 +221,7 @@ def assess(
         tests=rank_tests(after.nodes, changes, impacted, covering),
         test_gaps=gaps,
         features=features,
+        file_features={f: next(iter(grouping.of(f)), "other") for f in files},
         history=history.files,
         co_changes=history.co_changes,
     )
