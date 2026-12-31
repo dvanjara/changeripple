@@ -65,6 +65,8 @@ def _lookup(
 def resolve(
     root: Path, source_roots: tuple[str, ...], queries: list[Query]
 ) -> dict[Query, list[Location]]:
+    if not queries:
+        return {}
     by_file: defaultdict[str, list[Query]] = defaultdict(list)
     for query in queries:
         by_file[query.file].append(query)

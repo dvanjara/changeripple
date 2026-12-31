@@ -210,19 +210,26 @@ def test_password_reset_code_is_still_analysed(repo: Path) -> None:
     assert changes(result) == {"app/password_reset.py#reset:function": "added"}
 
 
-def test_unsupported_frameworks_warn_only_where_they_matter(repo: Path) -> None:
+@pytest.mark.parametrize(
+    ("changed", "expected"),
+    [("app/cart.py", []), ("web/main.ts", [("Vue", "web/package.json")])],
+)
+def test_unsupported_frameworks_warn_only_where_they_matter(
+    repo: Path, changed: str, expected: list[tuple[str, str]]
+) -> None:
     base = {
         **BASE,
         "web/package.json": json.dumps({"dependencies": {"vue": "3", "react": "19"}}),
         "web/main.ts": "export function start() {}\n",
         "requirements.txt": "fastapi\ndjango-filter\n",
     }
-    outside = run(repo, {"app/cart.py": "def total(p):\n    return 1\n"}, base)
-    commit_files(repo, {"web/main.ts": "export function start() { return 1; }\n"})
-    inside = analyze(GitRepo(repo), "main", "feature")
+    edits: dict[str, str | None] = {
+        "app/cart.py": "def total(p):\n    return 1\n",
+        "web/main.ts": "export function start() { return 1; }\n",
+    }
+    result = run(repo, {changed: edits[changed]}, base)
 
-    assert outside.frameworks == ()
-    assert [(f.name, f.evidence) for f in inside.frameworks] == [("Vue", "web/package.json")]
+    assert [(f.name, f.evidence) for f in result.frameworks] == expected
 
 
 def test_results_are_identical_every_time(repo: Path) -> None:

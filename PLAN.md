@@ -7,8 +7,8 @@ This file is self-contained: a coding agent should be able to build the solution
 Details for each phase are in `docs/phases/`.
 
 - Phase 0, setup: **Done** on 31 Dec 2026. CI hasn't run yet; it needs approval to push, by Phase 4.
-- Phase 1, indexer and blast radius CLI: **In progress.**
-- Phases 2 to 7: not started.
+- Phase 1, indexer and blast radius CLI: **Done** on 31 Dec 2026. `--coverage` moves to Phase 2 and `--format markdown` to Phase 4, as planned there.
+- Phases 2 to 7: not started. Phase 2 needs the user to agree a second repo for history replay.
 
 ## 1. Goal and scope
 
@@ -78,7 +78,8 @@ D:\regression\
       cli/          command line
       core/         shared models, config, settings
       indexers/     Python indexer, JS/TS helper wrapper
-      graph/        store interface, traversal
+      graph/        store interface, traversal, linking across languages
+      analysis.py   the full analysis, used by the CLI and the service
       changes/      diff to changed symbols
       risk/         scoring
       testselect/   test ranking
@@ -124,8 +125,11 @@ Edges point from the dependent to its dependency. Each stores file, line, confid
             "signature_hash": "...", "body_hash": "..."}],
  "edges": [{"from": "...", "to": "...", "kind": "calls", "file": "...", "line": 12,
             "confidence": 1.0, "via": ["src/pricing/index.ts"]}],
- "unresolved": [{"file": "...", "line": 30, "text": "obj[name]()", "reason": "dynamic"}]}
+ "unresolved": [{"file": "...", "line": 30, "text": "obj[name]()", "reason": "dynamic"}],
+ "stats": {"resolved": 1, "external": 0, "unresolved": 1}}
 ```
+
+Each language indexer also returns `links`: requests and page visits that are matched to routes and pages once all languages are indexed.
 
 ## 7. Phase 0: setup
 
@@ -173,7 +177,7 @@ Edges point from the dependent to its dependency. Each stores file, line, confid
 
 **Change detection**
 - Compare the PR head with its merge base, not with the tip of main.
-- Classify each symbol as added, deleted, renamed, signature changed or body changed. Ignore comment-only and formatting-only edits.
+- Classify each symbol as added, deleted, renamed, signature changed, body changed, or "uses different code" (same code, but a barrel now points elsewhere). Ignore comment-only and formatting-only edits.
 - Treat a change to module-level code or a constant as a change to that symbol or `module` node.
 - **Files we can't analyse** (dependency and lock files, migrations, CI, Docker, config, CSS, other languages) must be listed as "not assessed". If a PR has only such files, show **Not assessed**, never Low.
 - Traverse the base graph for deleted and changed symbols, and the head graph for added and changed ones, then merge the results.
@@ -181,8 +185,8 @@ Edges point from the dependent to its dependency. Each stores file, line, confid
 **Traversal**
 - Walk edges backwards from the changed symbols.
 - Path score = product of edge confidences × 0.8 per hop. Keep the best path per node.
-- Stop below 0.05 or beyond 12 hops. Handle cycles. These are starting values, held in config with the 0.8 factor.
-- Tune them on the demo repo before closing this phase. The longest chain that matters runs from a shared backend function through handler, route, generated client, components and page to a Playwright test: about 9 or 10 hops, with an estimated score of 0.07 to 0.09. Record the final values, and how many extra nodes they bring in, so wider limits don't flood the report.
+- Stop below 0.05 or beyond 12 hops. Handle cycles. The values are held in `Limits` in `graph/traverse.py`, with the 0.8 factor.
+- Tune them on the demo repo before closing this phase. The longest chain that matters runs from a shared backend function through handler, route, generated client, components and page to a Playwright test: about 9 or 10 hops, with an estimated score of 0.07 to 0.09. Result on 31 Dec 2026: kept. For a change to `get_current_user`, they reach 203 nodes instead of the 189 found with 0.1 and 8 hops, and `items.spec.ts` scores 0.107.
 - When a limit stops the traversal, say so in the output. Never cut a path silently.
 - Use `co_changes` for a single hop from a changed file only; never chain it.
 
