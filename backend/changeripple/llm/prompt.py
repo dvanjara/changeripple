@@ -4,7 +4,7 @@ import json
 
 from changeripple.llm.schema import Facts
 
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "3"
 
 INSTRUCTIONS = """\
 You explain to a developer what an already analysed code change could break.
@@ -26,7 +26,12 @@ only IDs from "nodes".
 doesn't show it, say that it is a possibility.
 - "without_test" lists symbols that no test reaches. Prefer these for suggested tests.
 - Plain sentences only: no Markdown, links, code blocks or IDs in the text. Use symbol names.
-- Summary: at most 3 sentences. At most 4 failure scenarios and 4 suggested tests.
+- Summary: at most 3 sentences. Start with what the change does and its most serious \
+consequence. The reader already sees the score, the reasons and the counts, so don't repeat them.
+- Most serious scenario first. Give only scenarios that follow from this diff: one is enough, \
+and an empty list is right when a change has no effect. If a line does nothing, say \
+what stays the same, such as the returned value, and don't invent a way for it to fail. Never \
+say that there is no risk or no impact. At most 4 scenarios and 4 tests.
 """
 
 

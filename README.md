@@ -2,7 +2,7 @@
 
 Shows what a pull request could break before it is merged: affected code, a regression risk score with reasons, and the tests to run. Results appear on the pull request itself.
 
-**Status:** early development. The command line finds what a change affects in Python and JavaScript/TypeScript repositories, scores the risk with reasons, and ranks the tests to run. A GitHub action does the same on pull requests and posts a comment and a check. An optional AI explanation is built, but not yet tested with a real model. Diagrams aren't built yet. See [PLAN.md](PLAN.md) for the design and progress.
+**Status:** early development. The command line finds what a change affects in Python and JavaScript/TypeScript repositories, scores the risk with reasons, and ranks the tests to run. A GitHub action does the same on pull requests and posts a comment and a check. An optional AI explanation is built and tried with real models, but not yet on GitHub. Diagrams aren't built yet. See [PLAN.md](PLAN.md) for the design and progress.
 
 ## Use
 
@@ -34,7 +34,7 @@ With small faults injected into two open-source Python projects, the recommended
 It is off by default. An AI model then explains the result in plain words, in its own section of the comment. It can't change the score, the tests or the check. To turn it on for a repository:
 
 1. Create an OpenRouter key with a daily spending limit, and save it as the repository secret `LLM_API_KEY`.
-2. Set the repository variables `LLM_ENABLED` (`true`), `LLM_MODEL` and `LLM_ALLOWED_MODELS`. `LLM_RUN_LIMIT_USD` is optional and defaults to 0.10.
+2. Set the repository variables `LLM_ENABLED` (`true`), `LLM_MODEL` and `LLM_ALLOWED_MODELS`. We chose `openai/gpt-6.1-terra` after [comparing three models](evaluation/results/phase-5.md); it costs about half a cent for each pull request. `LLM_RUN_LIMIT_USD` is optional and defaults to 0.10.
 3. On the default branch, add `ai_approved_by: NAME` to `.changeripple.yml`, with the GitHub name of a repository admin who agrees. List files that must never be sent under `ai_exclude`.
 
 The model gets the names of affected code, the reasons for the score, and up to 20,000 characters of the diff. Likely secrets are masked first, and sensitive files are never included. Only hosts that don't store or train on the data are used.

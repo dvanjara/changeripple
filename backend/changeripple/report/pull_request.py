@@ -131,7 +131,8 @@ def _explanation(outcome: Outcome | None, facts: Facts | None) -> list[str]:
     if answer.suggested_tests:
         lines += ["", "**Tests to consider adding:**"]
         lines += [
-            f"- **Test:** {prose(t.title)}. {prose(t.reason)} <sub>About {about(t.node_ids)}</sub>"
+            f"- **Test:** {prose(t.title.rstrip('.'))}. {prose(t.reason)} "
+            f"<sub>About {about(t.node_ids)}</sub>"
             for t in answer.suggested_tests
         ]
     return [*lines, "", "<sub>Was this explanation useful? React with 👍 or 👎.</sub>"]

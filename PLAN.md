@@ -11,7 +11,7 @@ Details for each phase are in `docs/phases/`.
 - Phase 2, risk, tests and measurement: **Done** on 31 Dec 2026, with `encode/httpx` as the second repo. The risk score isn't shown to predict damage. Results are in `evaluation/results/phase-2.md`.
 - Phase 3, analysis on GitHub Actions: **Done** on 31 Dec 2026, proven with three real pull requests, one of them from a fork.
 - Phase 4, results on the pull request: **Done** on 31 Dec 2026, proven on the same three pull requests.
-- Phase 5, AI explanation: in progress. Built and tested with hand-written answers; still open are the model comparison, the default model, and a run on GitHub.
+- Phase 5, AI explanation: in progress. Built, and three models compared; the default is `openai/gpt-6.1-terra`. Still open: a run on GitHub.
 - Phases 6 and 7: not started. Phases 3 and 4 were redesigned on 31 Dec 2026 to run on GitHub Actions instead of a Docker service.
 
 ## 1. Goal and scope
