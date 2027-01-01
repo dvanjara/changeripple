@@ -14,7 +14,7 @@ Details for each phase are in `docs/phases/`.
 - Phase 5, AI explanation: **Done** on 31 Dec 2026, with `openai/gpt-6.1-terra` as the default model, proven on the same three pull requests.
 - Phase 6, rich PR report: **Done** on 31 Dec 2026, proven on the same three pull requests and checked by the user.
 - Phase 6A, interactive impact map: **Done** on 31 Dec 2026, live at https://dvanjara.github.io/changeripple/ and checked by the user.
-- Phase 7, hardening, release and demo: **Open**. Hardening, release v0.1.0, the install and removal test, the README and the live demo with its AI explanation are done. Still missing: the backup video, which the user records. Phases 3 and 4 were redesigned on 31 Dec 2026 to run on GitHub Actions instead of a Docker service.
+- Phase 7, hardening, release and demo: **Done** on 1 Jan 2027, with release v0.1.1 and a live demo in `dvanjara/changeripple-demo`. The user chose to leave out the backup video. Phases 3 and 4 were redesigned on 31 Dec 2026 to run on GitHub Actions instead of a Docker service.
 
 ## 1. Goal and scope
 
@@ -441,7 +441,7 @@ A link under the comment's impact map opens a web page that shows every affected
 - Publish a tagged release of the action. Users pin it by commit.
 - Test the install on a fresh repository, and removal: deleting the two workflow files stops everything.
 - README covering setup, architecture, limitations and measured results.
-- Demo, on a fork of the demo repo: open a small PR that introduces a bug in a shared backend function used by the items or users routes. Show the comment, follow the impact map to the affected page, run the recommended test and watch it catch the bug. Record a backup video.
+- Demo, on a fork of the demo repo: open a small PR that introduces a bug in a shared backend function used by the items or users routes. Show the comment, follow the impact map to the affected page, run the recommended test and watch it catch the bug. The backup video was left out on 1 Jan 2027, at the user's choice.
 
 **Accept when:** a clean machine can follow the README, the live demo works end to end, and removing the two workflow files stops all runs.
 

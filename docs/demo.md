@@ -31,4 +31,4 @@ evaluation/demo-tests/pull-request.sh /mnt/d/changeripple-demo/changeripple-demo
 
 - GitHub is slow: the comment from the last run stays on the pull request.
 - The small map doesn't load: use the interactive one, which doesn't need GitHub.
-- No network: play the recorded video.
+- No network: there is no recorded video. Use the results above and the picture in `docs/images/interactive-map.png`.
