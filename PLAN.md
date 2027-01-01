@@ -14,7 +14,7 @@ Details for each phase are in `docs/phases/`.
 - Phase 5, AI explanation: **Done** on 31 Dec 2026, with `openai/gpt-6.1-terra` as the default model, proven on the same three pull requests.
 - Phase 6, rich PR report: **Done** on 31 Dec 2026, proven on the same three pull requests and checked by the user.
 - Phase 6A, interactive impact map: **Done** on 31 Dec 2026, live at https://dvanjara.github.io/changeripple/ and checked by the user.
-- Phase 7, hardening, release and demo: **Open**. Hardening, release v0.1.0, the install and removal test, the README and the live demo are done. Still missing: the AI explanation in the demo, and the backup video, which both need the user. Phases 3 and 4 were redesigned on 31 Dec 2026 to run on GitHub Actions instead of a Docker service.
+- Phase 7, hardening, release and demo: **Open**. Hardening, release v0.1.0, the install and removal test, the README and the live demo with its AI explanation are done. Still missing: the backup video, which the user records. Phases 3 and 4 were redesigned on 31 Dec 2026 to run on GitHub Actions instead of a Docker service.
 
 ## 1. Goal and scope
 

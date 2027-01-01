@@ -19,6 +19,11 @@ _MAX_DIFF = 6_000
 _MAX_LINE = 300
 _MAX_NAME = 200
 _MAX_CHANGED, _MAX_AFFECTED, _MAX_TESTS = 20, 20, 15
+# Shown when anything was left out, which also happens to small changes with a wide effect
+LEFT_OUT = (
+    f"The AI didn't see everything. It gets at most {_MAX_CHANGED} changed and {_MAX_AFFECTED} "
+    f"affected items, {_MAX_TESTS} tests, and the first part of long diffs."
+)
 
 
 def build_facts(

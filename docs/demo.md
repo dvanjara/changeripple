@@ -9,7 +9,7 @@ About five minutes. Uses [pull request 1](https://github.com/dvanjara/changeripp
 3. **The surprise.** In the impact map, follow the arrows from `update_user` to `reset_password`, its route, and the **reset-password page**.
 4. **The interactive map.** Open the link under the map (Ctrl+click for a new tab). Search for `/reset-password`, choose it, and show *How the change gets here*. Then open the code from there.
 5. **The tests.** Show the two commands under *Tests to run*. Run them, or show the results below.
-6. **The explanation.** Open *AI explanation*. It is marked as AI-generated, and can't change the score. (Only once AI is turned on in the demo repository.)
+6. **The explanation.** Open *AI explanation*. It is marked as AI-generated, and can't change the score. It names the mistake: the new password is no longer saved.
 7. **The limits.** The score is a summary of rules, not a probability, and the check never blocks a merge.
 
 ## Results of the suggested commands

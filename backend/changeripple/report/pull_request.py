@@ -15,6 +15,7 @@ from changeripple.core.model import (
     Level,
     RunnerTool,
 )
+from changeripple.llm.facts import LEFT_OUT
 from changeripple.llm.schema import Facts, Outcome, Problem
 from changeripple.report.diagram import feature_overview, impact_map, short_name
 from changeripple.report.map_link import map_link
@@ -502,7 +503,7 @@ def _explanation(outcome: Outcome | None, facts: Facts | None) -> _Block | None:
 
     lines = []
     if facts.trimmed:
-        lines += ["*The AI saw only part of this change, because it is large.*", ""]
+        lines += [f"*{LEFT_OUT}*", ""]
     lines += [f"**Summary:** {prose(answer.summary)}"]
     if answer.failure_scenarios:
         lines += ["", "**What could go wrong:**"]

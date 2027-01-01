@@ -1,6 +1,6 @@
 # Phase 7: hardening, release and demo
 
-**Status:** open. Everything is built and tested, except the AI explanation in the demo (needs the user's key and consent there) and the backup video (the user records it).
+**Status:** open. Everything is built and tested, except the backup video, which the user records.
 **Date:** 1 Jan 2027
 
 ## What was built
@@ -27,7 +27,7 @@
 | A clean machine can follow the README | The setup commands, downloaded from the release and run as they are, installed the action in a new repository with GitHub's default read-only rights. The comment came in under a minute. CI runs the development commands on a new machine each time |
 | The live demo works end to end | The map leads to the reset-password page. Both suggested commands, run as printed, pass without the bug and fail with it (`docs/demo.md`) |
 | Removing the two workflow files stops all runs | After the removal, a push and a reopened pull request started nothing |
-| The AI explanation is visible in the demo | **Open.** It is visible in `changeripple-test` |
+| The AI explanation is visible in the demo | On the demo pull request, it names the bug: the stored password stays unchanged. It cost half a cent |
 | Backup video | **Open** |
 
 An extra check: a pull request opened before the install gets its comment with the next push. Reopening one right after the install started nothing, since GitHub still used the old merge commit. The README says so.

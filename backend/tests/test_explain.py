@@ -69,10 +69,16 @@ def test_facts_name_the_change_its_callers_and_its_tests(facts: Facts) -> None:
 
 def test_a_large_change_is_trimmed_and_says_so(repo: Path) -> None:
     many = "".join(f"def f{n}():\n    return '{'x ' * 40}{n}'\n" for n in range(300))
-    _, found = analysed(repo, {f"app/m{k}.py": many for k in range(5)})
+    result, found = analysed(repo, {f"app/m{k}.py": many for k in range(5)})
 
     assert found
     assert found.trimmed
+    outcome = explain(
+        packed(result, found), lambda: SETTINGS, lambda _: Recorded(good_answer(found))
+    )
+    assert "at most 20 changed and 20 affected items, 15 tests" in comment(
+        result, (), outcome, found
+    )
     assert sum(len(d.diff) for d in found.diffs) <= facts_module.MAX_DIFFS
     assert len(found.nodes) <= 55
     assert len(user_message(found)) < 60_000
