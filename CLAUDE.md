@@ -10,6 +10,7 @@ Predicts the regression risk of a GitHub pull request before merge. `PLAN.md` is
 - `uv run --project backend python evaluation/check_demo.py D:/changeripple-demo/full-stack-fastapi-template` checks real changes on the demo repo
 - `evaluation/results/phase-2.md` has the measured results and how to repeat them. Tune only on the `tune` set, never on `report`
 - `evaluation/action/rehearse.sh /mnt/d/regression /mnt/d/changeripple-demo/full-stack-fastapi-template`, inside WSL, rehearses the GitHub action in a container
+- `evaluation/demo-tests/pull-request.sh`, inside WSL, runs the test commands from a comment with and without the change. `docs/demo.md` is the demo script, for `dvanjara/changeripple-demo`, pull request 1
 - `evaluation/compare_models.py` compares live AI models. It costs money with `--go`: ask first. `evaluation/ai_safety/` has the fixed safety set
 - `backend/tests/samples/` holds the expected comments. After a wanted change, delete a sample, run its test to write it again, and read it
 - `web/` is the interactive map, hosted on GitHub Pages from `main`. Serve it with `python -m http.server`; its tests are in `indexer-ts/tests/web-map.test.js`. Old comments keep their links, so it must keep reading older link formats

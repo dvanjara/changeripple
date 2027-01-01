@@ -14,6 +14,8 @@ Each pull request gets one comment, updated on every push, with:
 
 It understands Python and JavaScript/TypeScript, with FastAPI, Express, SQLAlchemy, SQLModel and TanStack Router. It never blocks a merge, and needs no server.
 
+**See it work:** [this pull request](https://github.com/dvanjara/changeripple-demo/pull/1) hides a bug in one small change. The comment leads to the broken page, and the suggested tests catch it.
+
 **Status:** first release of a proof of concept. [PLAN.md](PLAN.md) has the design and progress.
 
 ## Set up
@@ -56,6 +58,7 @@ All are optional, in a file named `.changeripple.yml` on the default branch. A p
 - Look at the *ChangeRipple* run under *Actions*. Its summary shows the result and the time it took.
 - Both workflow files must be on the default branch.
 - Drafts are skipped until they are ready for review.
+- Right after the setup, closing and reopening a pull request may start nothing, because GitHub still uses its state from before. Push a commit, or use *Run workflow*.
 - GitHub may hold runs from new contributors until a maintainer approves them.
 
 ## Interactive map
@@ -138,7 +141,7 @@ uv run scripts/dev.py test
 - `action/`: the GitHub action
 - `examples/`: workflow files to copy
 - `evaluation/`: measurement scripts
-- `docs/phases/`: notes on each build phase
+- `docs/`: the demo script, and notes on each build phase
 
 ## Licence
 
