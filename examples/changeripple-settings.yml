@@ -1,0 +1,20 @@
+# Optional. Copy to .changeripple.yml in the top folder of your default branch.
+# Remove the "# " in front of a setting to use it. Unknown names are an error.
+
+# Files to leave out of the analysis
+# ignore: ["legacy/**"]
+
+# More files that must never be opened. Names such as .env and *.key are always blocked.
+# sensitive_paths: ["config/private/**"]
+
+# Names for parts of the code, and those that raise the risk score
+# features: {billing: ["app/billing/**"]}
+# critical_features: [billing]
+
+# Import aliases that tsconfig.json doesn't have
+# aliases: {"@/*": "src/*"}
+
+# AI explanation: the GitHub name of a repository admin who agrees to send masked parts of the
+# code to the AI model, and files that must never be sent
+# ai_approved_by: YOUR-GITHUB-NAME
+# ai_exclude: ["app/pricing/**"]

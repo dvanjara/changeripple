@@ -16,6 +16,8 @@ It understands Python and JavaScript/TypeScript, with FastAPI, Express, SQLAlche
 
 **See it work:** [this pull request](https://github.com/dvanjara/changeripple-demo/pull/1) hides a bug in one small change. The comment leads to the broken page, and the suggested tests catch it.
 
+**Guides:** [set up a repository, with a checklist](docs/setup.md) · [run it on your computer](docs/run-locally.md) · [how it works](docs/how-it-works.md)
+
 **Status:** first release of a proof of concept. [PLAN.md](PLAN.md) has the design and progress.
 
 ## Set up
@@ -42,7 +44,7 @@ The files name a full commit, not a version, so nobody can change what runs in y
 
 ### Settings
 
-All are optional, in a file named `.changeripple.yml` on the default branch. A pull request can't change them for itself.
+All are optional, in a file named `.changeripple.yml` on the default branch. A pull request can't change them for itself. There is a [template](examples/changeripple-settings.yml) to copy.
 
 | Setting | Meaning | Example |
 |---|---|---|
@@ -113,7 +115,7 @@ With small faults injected into two open-source Python projects, the recommended
 
 ## Command line
 
-The same analysis works on a local repository. Install the packages first, as shown under [Development](#development).
+The same analysis works on a local repository. [Run it on your computer](docs/run-locally.md) shows how to install it and test a pull request.
 
 ```
 uv run --project backend changeripple analyze PATH_TO_REPO --base main --head my-branch
@@ -139,9 +141,9 @@ uv run scripts/dev.py test
 - `indexer-ts/`: JavaScript and TypeScript indexer
 - `web/`: the interactive map, a static page without a build step
 - `action/`: the GitHub action
-- `examples/`: workflow files to copy
+- `examples/`: workflow files and settings to copy
 - `evaluation/`: measurement scripts
-- `docs/`: the demo script, and notes on each build phase
+- `docs/`: the guides, the demo script, and notes on each build phase
 
 ## Licence
 
