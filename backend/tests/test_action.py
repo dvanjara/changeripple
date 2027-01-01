@@ -1,5 +1,6 @@
 import gzip
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -7,9 +8,12 @@ import pytest
 from conftest import commit_files, git
 from test_analysis import BASE
 
+from changeripple import analysis as analysis_module
 from changeripple.action import steps
 from changeripple.analysis import analyze, find_graph_key, index_commit
+from changeripple.core.model import AnalysisStatus
 from changeripple.core.result import ResultError, read_result
+from changeripple.report.pull_request import comment
 from changeripple.store.graphs import GraphStore
 from changeripple.vcs.git import GitRepo
 from changeripple.vcs.github import GitHub, GitHubError
@@ -83,6 +87,10 @@ def test_a_fork_pull_request_gives_the_same_result_as_the_command_line(
     assert [t.id for t in result.analysis.tests] == ["tests/test_cart.py#test_total:test"]
 
 
+def summary(folder: Path) -> str:
+    return (folder / steps.SUMMARY).read_text("utf-8")
+
+
 def test_a_push_saves_a_graph_that_pull_requests_reuse(
     served: tuple[Path, str], tmp_path: Path
 ) -> None:
@@ -102,6 +110,13 @@ def test_a_push_saves_a_graph_that_pull_requests_reuse(
     assert (pushed.mode, target.key) == ("index", pushed.key)
     assert "a saved graph" in log
     assert (using / "result.json").read_bytes() == (without / "result.json").read_bytes()
+    assert "| Graph of the base commit | from the cache |" in summary(using)
+    assert "| Graph of the base commit | not in the cache |" in summary(without)
+    assert re.search(
+        r"\| Nodes, edges \| \d+, \d+ \|\n\| Time \| \d+\.\d s \|", summary(tmp_path / "push")
+    )
+    for private in ("discount", "pricing", "app/", "token-0"):
+        assert private not in summary(using) + summary(tmp_path / "push")
 
 
 @pytest.mark.parametrize(
@@ -234,3 +249,28 @@ def test_results_are_read_as_untrusted_input(tmp_path: Path, served: tuple[Path,
         file.write_text(json.dumps(good | change), "utf-8")
         with pytest.raises(ResultError):
             read_result(file)
+
+
+@pytest.mark.parametrize("limit", ["MAX_CODE_MB", "MAX_FILES", "MAX_MB"])
+def test_a_repository_that_is_too_large_says_so_at_once(
+    served: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, limit: str
+) -> None:
+    _, head = served
+    github = Server(tmp_path / "server", [pull(head)])
+    go(tmp_path / "push", "push", {"ref": "refs/heads/main"}, github)
+    go(tmp_path / "run", "workflow_dispatch", {"inputs": {"number": "7"}}, github)
+    monkeypatch.setattr(analysis_module, limit, 0)
+    monkeypatch.setattr(analysis_module, "snapshot", None)  # nothing may be indexed
+
+    assert steps.run(tmp_path / "push").startswith("Not indexed: the repository has more than 0")
+    assert "| Result | none: the repository has more than 0" in summary(tmp_path / "push")
+    steps.run(tmp_path / "run")
+    result = read_result(tmp_path / "run" / "result.json").analysis
+    assert result.status is AnalysisStatus.NOT_ASSESSED
+    assert result.risk is None
+    assert {s.reason.split("0")[0] for s in result.not_assessed} == {
+        "the repository has more than "
+    }
+    text = comment(result)
+    assert "This doesn't mean low risk" in text
+    assert "the repository has more than 0" in text

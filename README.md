@@ -49,6 +49,7 @@ Masking can miss unusual secrets, prompt injection can't be fully prevented, and
 
 ## Limits
 
+- Repositories with more than 25 MB of Python and JavaScript/TypeScript code aren't analysed, and the comment says so. Django (21 MB) took about 3.5 minutes to index. Leave folders out with `ignore` in `.changeripple.yml`.
 - The risk score is a rule-based summary, not a probability. In our tests it didn't track how many tests a fault broke.
 - Static analysis misses names built at runtime. These are listed as unresolved.
 - Git may still handle blocked files inside its own data, and masking can miss unusual secrets in ordinary code.

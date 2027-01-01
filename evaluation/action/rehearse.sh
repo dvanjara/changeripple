@@ -60,7 +60,8 @@ step() { # folder, event name, event
   echo "$3" > event.json
   export GITHUB_EVENT_NAME=$2
   timed "  fetch" "$tool" action fetch "$1"
-  timed "  run" isolated "$tool" action run "$1"
+  timed "  run" isolated timeout --kill-after=10 12m "$tool" action run "$1"
+  cat "$1/summary.md"
 }
 echo "Push to $branch"
 step "$RUNNER_TEMP/push" push "{\"ref\": \"refs/heads/$branch\"}"
@@ -79,6 +80,9 @@ check "the action and the command line are identical" "$python" -c '
 import json, sys
 a, b = (json.load(open(p)) for p in sys.argv[1:])
 sys.exit(a["analysis"] != b or len(b["tests"]) < 5)' "$RUNNER_TEMP/new/result.json" cli.json
+check "a run that takes too long is stopped" bash -c \
+  'bash tool/action/scripts/isolated.sh timeout --kill-after=10 1 sleep 30; [ $? = 124 ]'
+check "the summary names no code" bash -c '! grep -qE "items|backend|\.py" "$RUNNER_TEMP"/*/summary.md'
 check "the token was not saved" bash -c '! grep -rqs token-0 "$RUNNER_TEMP"'
 du -h "$RUNNER_TEMP/new/result.json"
 exit $failed

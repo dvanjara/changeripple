@@ -48,12 +48,20 @@ runs:
         path: ${{ runner.temp }}/changeripple/graphs
         key: changeripple-graph-${{ steps.fetch.outputs.key }}
 
+    # It stops before the job's own limit, so that the next job can still say so.
     - name: Analyse without network access
       if: steps.fetch.outputs.mode != 'skip'
       shell: bash
       run: |
         bash "$GITHUB_ACTION_PATH/../scripts/isolated.sh" \
+          timeout --kill-after=10 12m \
           "$GITHUB_ACTION_PATH/../../backend/.venv/bin/changeripple" action run "$RUNNER_TEMP/changeripple"
+
+    # The analysis itself gets none of the job's variables, so it can't write here.
+    - name: Add the summary
+      if: steps.fetch.outputs.mode != 'skip'
+      shell: bash
+      run: cat "$RUNNER_TEMP/changeripple/summary.md" >> "$GITHUB_STEP_SUMMARY"
 
     # GitHub lets only trusted events, such as a push, write to the default branch's cache.
     - name: Save the graph

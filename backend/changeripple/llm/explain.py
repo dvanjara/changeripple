@@ -7,9 +7,10 @@ from dataclasses import dataclass, field
 
 from changeripple.core.model import AnalysisStatus
 from changeripple.core.result import PullRequestResult
+from changeripple.core.retry import wait_before_retry
 from changeripple.llm.guardrails import Rejected, check, parse
 from changeripple.llm.prompt import INSTRUCTIONS, PROMPT_VERSION, user_message
-from changeripple.llm.provider import OpenRouter, Provider, ProviderError
+from changeripple.llm.provider import OpenRouter, Provider, ProviderError, ProviderOutageError
 from changeripple.llm.schema import Audit, Explanation, Facts, Outcome, Problem
 
 ATTEMPTS = 2
@@ -99,7 +100,7 @@ def explain(
     model = first.model
     answer: Explanation | None = None
     problem = None
-    for _ in range(ATTEMPTS):
+    for attempt in range(ATTEMPTS):
         settings = read()
         if not settings.enabled:
             return outcome()
@@ -108,6 +109,11 @@ def explain(
             reply = connect(settings).complete(
                 INSTRUCTIONS, message, settings.run_limit_usd / ATTEMPTS
             )
+        except ProviderOutageError as outage:
+            problem = Problem.PROVIDER
+            if attempt + 1 < ATTEMPTS and wait_before_retry(outage, attempt):
+                continue
+            break
         except ProviderError:
             problem = Problem.PROVIDER
             break

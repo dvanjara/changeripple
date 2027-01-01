@@ -12,8 +12,8 @@ import typer
 
 from changeripple import __version__
 from changeripple.action import steps
+from changeripple.analysis import TooLargeError, index_commit
 from changeripple.analysis import analyze as run_analysis
-from changeripple.analysis import index_commit
 from changeripple.cli.text import analysis_text, path_text
 from changeripple.core.config import ConfigError
 from changeripple.graph.traverse import Graph
@@ -48,7 +48,8 @@ def _errors() -> Iterator[None]:
     try:
         yield
     except (
-        GitError, ConfigError, IndexerError, CoverageError, GitHubError, steps.ActionError
+        GitError, ConfigError, IndexerError, CoverageError, GitHubError, TooLargeError,
+        steps.ActionError,
     ) as error:  # fmt: skip
         typer.echo(f"Error: {error}", err=True)
         raise typer.Exit(1) from None

@@ -5,12 +5,14 @@ import json
 import os
 import subprocess
 from collections.abc import Mapping
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
+from changeripple.core.retry import TemporaryError, asked_wait, is_temporary, retrying
 from changeripple.vcs.provider import MARKER, Check, PullRequest
 
 _TIMEOUT_SECONDS = 30
@@ -22,6 +24,10 @@ _AUTHOR = "github-actions[bot]"
 
 class GitHubError(Exception):
     pass
+
+
+class _OutageError(GitHubError, TemporaryError):
+    """GitHub is busy or can't be reached."""
 
 
 def _pull_request(data: Mapping[str, Any]) -> PullRequest:
@@ -56,6 +62,9 @@ class GitHub:
         return self._send("GET", f"{path}?{urlencode(query)}" if query else path)
 
     def _send(self, method: str, path: str, content: Mapping[str, Any] | None = None) -> Any:
+        return retrying(lambda: self._send_once(method, path, content))
+
+    def _send_once(self, method: str, path: str, content: Mapping[str, Any] | None = None) -> Any:
         request = Request(  # noqa: S310 - the address comes from the runner's own settings
             f"{self._api}/repos/{self._repository}{path}",
             data=None if content is None else json.dumps(content).encode(),
@@ -72,9 +81,13 @@ class GitHub:
             with urlopen(request, timeout=_TIMEOUT_SECONDS) as response:  # noqa: S310
                 return json.load(response)
         except HTTPError as error:
-            raise GitHubError(f"GitHub answered {error.code} to {method} {path}") from None
-        except URLError, TimeoutError, ValueError:
-            raise GitHubError(f"GitHub can't be reached for {method} {path}") from None
+            message = f"GitHub answered {error.code} to {method} {path}"
+            headers = {k.lower(): v for k, v in error.headers.items()}
+            if is_temporary(error.code, headers):
+                raise _OutageError(message, asked_wait(headers)) from None
+            raise GitHubError(message) from None
+        except OSError, HTTPException, ValueError:
+            raise _OutageError(f"GitHub can't be reached for {method} {path}") from None
 
     def pull_request(self, number: int) -> PullRequest:
         return _pull_request(self._get(f"/pulls/{number}"))
@@ -116,11 +129,15 @@ class GitHub:
 
     def publish_comment(self, number: int, body: str) -> None:
         """Update our comment on the pull request, or add it the first time."""
+        retrying(lambda: self._publish_comment_once(number, body))
+
+    def _publish_comment_once(self, number: int, body: str) -> None:
+        # An outage can hide that the comment was added, so each attempt looks for it again.
         found = self._own_comment(number)
         if found is None:
-            self._send("POST", f"/issues/{number}/comments", {"body": body})
+            self._send_once("POST", f"/issues/{number}/comments", {"body": body})
         else:
-            self._send("PATCH", f"/issues/comments/{found}", {"body": body})
+            self._send_once("PATCH", f"/issues/comments/{found}", {"body": body})
 
     def publish_check(self, commit: str, check: Check) -> None:
         output = {"title": check.title, "summary": check.summary}
@@ -149,20 +166,27 @@ class GitHub:
         }
         source = f"{self._server}/{quote(self._repository)}.git"
         specs = [f"+{remote}:{local}" for remote, local in refs.items()]
-        for command in (
-            ["init", "--quiet", "--bare", "."],
-            ["fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head",
-             "--no-auto-maintenance", source, *specs],
-        ):  # fmt: skip
-            try:
-                done = subprocess.run(  # noqa: S603 - fixed program, no shell
-                    ["git", "-C", str(folder), *command],  # noqa: S607
-                    capture_output=True,
-                    env=environment,
-                    timeout=_FETCH_SECONDS,
-                    check=False,
-                )
-            except subprocess.TimeoutExpired:
-                raise GitHubError(f"git {command[0]} took too long") from None
-            if done.returncode != 0:
-                raise GitHubError(f"git {command[0]} failed with exit code {done.returncode}")
+        self._git(folder, environment, ["init", "--quiet", "--bare", "."])
+        # Git doesn't say whether a failure is temporary, so always try again.
+        retrying(
+            lambda: self._git(
+                folder, environment,
+                ["fetch", "--quiet", "--no-tags", "--no-recurse-submodules",
+                 "--no-write-fetch-head", "--no-auto-maintenance", source, *specs],
+            )
+        )  # fmt: skip
+
+    @staticmethod
+    def _git(folder: Path, environment: Mapping[str, str], command: list[str]) -> None:
+        try:
+            done = subprocess.run(  # noqa: S603 - fixed program, no shell
+                ["git", "-C", str(folder), *command],  # noqa: S607
+                capture_output=True,
+                env=environment,
+                timeout=_FETCH_SECONDS,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            raise GitHubError(f"git {command[0]} took too long") from None
+        if done.returncode != 0:
+            raise _OutageError(f"git {command[0]} failed with exit code {done.returncode}")

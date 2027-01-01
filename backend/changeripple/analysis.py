@@ -33,7 +33,31 @@ from changeripple.store.graphs import GraphStore, Snapshot, graph_key
 from changeripple.testselect.coverage import Coverage, tests_covering
 from changeripple.testselect.rank import rank_tests
 from changeripple.vcs.git import GitRepo
-from changeripple.vcs.workcopy import SkipReason, WorkCopy, load_config, work_copy
+from changeripple.vcs.workcopy import MAX_FILE_BYTES, SkipReason, WorkCopy, load_config, work_copy
+
+# A pull request can need two graphs. On GitHub's machines, each took up to 15 seconds for a
+# megabyte of code (evaluation/results/phase-7.md), and the job has 15 minutes.
+MAX_CODE_MB = 25
+# The rest is only copied, so these just protect the disk.
+MAX_FILES = 50_000
+MAX_MB = 500
+
+
+class TooLargeError(Exception):
+    pass
+
+
+def _too_large(repo: GitRepo, commit: str, config: RepoConfig) -> str | None:
+    """Why this commit is too large to analyse, or None. Needs no file's content."""
+    entries = [e for e in repo.tree(commit) if e.size <= MAX_FILE_BYTES]
+    code = sum(e.size for e in entries if is_code(e.path) and not is_ignored(e.path, config))
+    if code > MAX_CODE_MB * 1_000_000:
+        return f"the repository has more than {MAX_CODE_MB} MB of code"
+    if len(entries) > MAX_FILES:
+        return f"the repository has more than {MAX_FILES:,} files"
+    if sum(e.size for e in entries) > MAX_MB * 1_000_000:
+        return f"the repository has more than {MAX_MB} MB of files"
+    return None
 
 
 def snapshot(repo: GitRepo, commit: str, config: RepoConfig, block_list: BlockList) -> Snapshot:
@@ -97,7 +121,10 @@ def _base_snapshot(repo: GitRepo, rules: Rules, graphs: GraphStore | None) -> Sn
 
 
 def index_commit(repo: GitRepo, ref: str, graphs: GraphStore | None = None) -> Snapshot:
-    return _base_snapshot(repo, find_rules(repo, ref, ref), graphs)
+    rules = find_rules(repo, ref, ref)
+    if problem := _too_large(repo, rules.base, rules.config):
+        raise TooLargeError(problem)
+    return _base_snapshot(repo, rules, graphs)
 
 
 def analyze(
@@ -119,13 +146,14 @@ def analyze(
     sensitive = tuple(p for p in changed if block_list.blocks(p))
     readable = [p for p in changed if p not in sensitive]
     hidden = find_hidden(repo, old_files, new_files, readable, rules.renamed)
-    if not any(is_code(p) and not is_ignored(p, config) for p in readable):
+    too_large = _too_large(repo, base, config) or _too_large(repo, head, config)
+    if too_large or not any(is_code(p) and not is_ignored(p, config) for p in readable):
         return Analysis(
             status=AnalysisStatus.NOT_ASSESSED,
             base=base,
             head=head,
             not_assessed=tuple(
-                SkippedFile(path=p, reason=_why_not(p, config, {})) for p in readable
+                SkippedFile(path=p, reason=too_large or _why_not(p, config, {})) for p in readable
             ),
             sensitive=sensitive,
             hidden=hidden,

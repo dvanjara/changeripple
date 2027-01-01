@@ -7,15 +7,16 @@ gets neither. They exchange one small file, the target.
 """
 
 import json
+import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from changeripple.analysis import analyze, find_graph_key, find_rules, index_commit
+from changeripple.analysis import TooLargeError, analyze, find_graph_key, find_rules, index_commit
 from changeripple.core.hidden import hidden_characters
-from changeripple.core.model import HiddenCharacter
+from changeripple.core.model import Analysis, HiddenCharacter, NodeKind
 from changeripple.core.result import PullRequestResult, ResultError, read_outcome, read_result
 from changeripple.llm.explain import Settings, confirm, explain
 from changeripple.llm.facts import build_facts
@@ -30,6 +31,7 @@ from changeripple.vcs.workcopy import load_config
 
 BASE = "refs/changeripple/base"
 HEAD = "refs/changeripple/head"
+SUMMARY = "summary.md"
 
 
 class ActionError(Exception):
@@ -116,16 +118,47 @@ def fetch(
     )
 
 
+def _summary(title: str, rows: list[tuple[str, str]]) -> str:
+    """For the run's page. It holds only counts and times: no code, names or paths."""
+    return "\n".join([f"### ChangeRipple {title}", "", *table(("", ""), rows), ""])
+
+
+def _numbers(analysis: Analysis) -> list[tuple[str, str]]:
+    risk = analysis.risk
+    affected = sum(1 for i in analysis.impacted if i.kind not in (NodeKind.TEST, NodeKind.FILE))
+    return [
+        ("Result", analysis.status.value),
+        ("Risk", f"{risk.band.value}, {risk.score} of 100" if risk else "not assessed"),
+        ("Analysis confidence", analysis.confidence.level.value),
+        ("Changed, affected, tests", f"{len(analysis.changes)}, {affected}, {len(analysis.tests)}"),
+        ("Changed files not assessed", str(len(analysis.not_assessed) + len(analysis.sensitive))),
+    ]
+
+
 def run(folder: Path) -> str:
-    """Analyse what was fetched. Returns one line for the log."""
+    """Analyse what was fetched. Returns one line for the log, and leaves a summary."""
+    started = time.monotonic()
     target = Target.model_validate_json((folder / "target.json").read_bytes())
     repo = GitRepo(folder / "repo")
     graphs = GraphStore(folder / "graphs")
     if target.mode == "skip":
         return f"Skipped: {target.reason}"
     if target.mode == "index":
-        found = index_commit(repo, BASE, graphs)
-        return f"Indexed {found.commit}: {len(found.document.nodes)} nodes"
+        try:
+            found = index_commit(repo, BASE, graphs)
+        except TooLargeError as error:
+            # A push must not fail for this. Pull requests say it in their comment.
+            (folder / SUMMARY).write_text(
+                _summary("graph", [("Result", f"none: {error}")]), "utf-8"
+            )
+            return f"Not indexed: {error}"
+        document = found.document
+        rows = [
+            ("Nodes, edges", f"{len(document.nodes)}, {len(document.edges)}"),
+            ("Time", f"{time.monotonic() - started:.1f} s"),
+        ]
+        (folder / SUMMARY).write_text(_summary("graph of the default branch", rows), "utf-8")
+        return f"Indexed {found.commit}: {len(document.nodes)} nodes"
     reused = graphs.load(target.key) is not None
     analysis = analyze(repo, BASE, HEAD, graphs=graphs)
     facts = None
@@ -143,6 +176,12 @@ def run(folder: Path) -> str:
     )
     (folder / "result.json").write_text(result.model_dump_json(by_alias=True), "utf-8")
     how = "a saved graph" if reused else "a new graph"
+    rows = [
+        *_numbers(analysis),
+        ("Graph of the base commit", "from the cache" if reused else "not in the cache"),
+        ("Time", f"{time.monotonic() - started:.1f} s"),
+    ]
+    (folder / SUMMARY).write_text(_summary("analysis", rows), "utf-8")
     return f"Pull request {target.number}: {analysis.status.value}, using {how} for the base"
 
 
@@ -151,7 +190,8 @@ def write_explanation(result_file: Path, to: Path, read: Callable[[], Settings])
     result = read_result(result_file)
     outcome = explain(result, read)
     to.write_text(outcome.model_dump_json(), "utf-8")
-    lines = [f"AI explanation: {outcome.problem.value if outcome.problem else outcome.status}"]
+    answer = outcome.problem.value if outcome.problem else outcome.status
+    lines = ["### ChangeRipple AI explanation", "", f"Result: {answer}"]
     if outcome.audit:
         lines += ["", *table(("Record", "Value"), [
             (name.replace("_", " "), code(str(value)))

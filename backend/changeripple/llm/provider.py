@@ -5,8 +5,10 @@ import time
 from dataclasses import dataclass
 from http.client import HTTPException, HTTPResponse
 from typing import Any, Protocol
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from changeripple.core.retry import TemporaryError, asked_wait, is_temporary
 from changeripple.llm.schema import answer_schema
 
 MAX_OUTPUT_TOKENS = 4_000
@@ -16,6 +18,10 @@ _MAX_ANSWER_BYTES = 1_000_000
 
 class ProviderError(Exception):
     """Never carries the provider's message, which could repeat the prompt."""
+
+
+class ProviderOutageError(ProviderError, TemporaryError):
+    """The provider is busy or can't be reached."""
 
 
 @dataclass(frozen=True)
@@ -90,6 +96,10 @@ class OpenRouter:
         try:
             with urlopen(request, timeout=self._timeout) as response:  # noqa: S310
                 data = json.loads(_read(response, time.monotonic() + self._timeout))
+            # OpenRouter can also report its host's outage inside a normal answer.
+            code = (data.get("error") or {}).get("code")
+            if isinstance(code, int) and is_temporary(code, {}):
+                raise ProviderOutageError
             usage = data.get("usage") or {}
             return Answer(
                 content=str(data["choices"][0]["message"]["content"] or ""),
@@ -98,7 +108,14 @@ class OpenRouter:
                 output_tokens=int(usage.get("completion_tokens") or 0),
                 cost_usd=float(usage.get("cost") or 0),
             )
+        except HTTPError as error:
+            headers = {k.lower(): v for k, v in error.headers.items()}
+            if is_temporary(error.code, headers):
+                raise ProviderOutageError(wait=asked_wait(headers)) from None
+            raise ProviderError from None
+        except OSError, HTTPException:
+            raise ProviderOutageError from None
         except (
-            OSError, HTTPException, ValueError, KeyError, IndexError, TypeError, AttributeError
+            ValueError, KeyError, IndexError, TypeError, AttributeError
         ):  # fmt: skip
             raise ProviderError from None

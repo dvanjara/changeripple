@@ -173,7 +173,7 @@ class Site(GitHub):
         self.checks: list[dict[str, Any]] = []
         self.broken = False
 
-    def _send(self, method: str, path: str, content: Any = None) -> Any:
+    def _send_once(self, method: str, path: str, content: Any = None) -> Any:
         path, _, query = path.partition("?")
         if path == "/pulls":
             return self.pulls
