@@ -23,7 +23,7 @@ It understands Python and JavaScript/TypeScript, with FastAPI, Express, SQLAlche
 You need a repository on GitHub.com with Actions turned on, and the right to push to its default branch. Run this in the top folder of your repository, in a Bash shell (on Windows, use Git Bash):
 
 ```bash
-version=v0.1.0
+version=v0.1.1
 commit=$(git ls-remote https://github.com/dvanjara/changeripple "refs/tags/$version" | cut -f1)
 mkdir -p .github/workflows
 for file in changeripple.yml changeripple-trigger.yml; do

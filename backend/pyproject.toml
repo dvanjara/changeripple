@@ -1,6 +1,6 @@
 [project]
 name = "changeripple"
-version = "0.1.0"
+version = "0.1.1"
 description = "Predicts the regression risk of a pull request before it is merged"
 requires-python = ">=3.14"
 license = "MIT"
